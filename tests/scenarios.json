@@ -1,0 +1,2118 @@
+{
+  "generatedFrom": "openspec/changes/pi-ask-user-dialog/specs/pi-ask-user/spec.md",
+  "summary": {
+    "total": 157,
+    "live": 8,
+    "nonLive": 149,
+    "byInterface": {
+      "tool": 99,
+      "cli": 50,
+      "files": 60,
+      "tui": 45,
+      "rpc": 12,
+      "session": 50,
+      "herdr": 39,
+      "manifest": 11,
+      "parallel": 5,
+      "clock": 9,
+      "live": 8
+    }
+  },
+  "requirements": [
+    {
+      "id": "Q-01",
+      "title": "Полный вопрос и допустимые идентификаторы",
+      "interfaces": [
+        "tool"
+      ]
+    },
+    {
+      "id": "Q-02",
+      "title": "Доверенная маршрутизация не принимается аргументом",
+      "interfaces": [
+        "tool"
+      ]
+    },
+    {
+      "id": "R-01",
+      "title": "Маршрут вычисляется из доверенных источников",
+      "interfaces": [
+        "tool",
+        "cli"
+      ]
+    },
+    {
+      "id": "R-02",
+      "title": "Изоляция outbox по области маршрутизации",
+      "interfaces": [
+        "tool",
+        "cli",
+        "files"
+      ]
+    },
+    {
+      "id": "R-03",
+      "title": "Стабильная идемпотентность вопроса",
+      "interfaces": [
+        "tool",
+        "cli",
+        "files"
+      ]
+    },
+    {
+      "id": "R-04",
+      "title": "Один ожидающий вопрос и busy в области",
+      "interfaces": [
+        "tool",
+        "cli",
+        "files"
+      ]
+    },
+    {
+      "id": "R-05",
+      "title": "Одновременные вызовы создают согласованное состояние",
+      "interfaces": [
+        "cli",
+        "parallel",
+        "files"
+      ]
+    },
+    {
+      "id": "R-06",
+      "title": "Ожидающий вопрос определяется claim и отсутствием исхода",
+      "interfaces": [
+        "tool",
+        "cli",
+        "tui",
+        "files"
+      ]
+    },
+    {
+      "id": "R-07",
+      "title": "Долговечный вопрос до начала ожидания",
+      "interfaces": [
+        "tool",
+        "session"
+      ]
+    },
+    {
+      "id": "A-01",
+      "title": "Все источники проходят единый приём ответа",
+      "interfaces": [
+        "tool",
+        "tui",
+        "cli",
+        "files"
+      ]
+    },
+    {
+      "id": "A-02",
+      "title": "Запись ответа и отзыва относится к ветви вопроса",
+      "interfaces": [
+        "session",
+        "tool"
+      ]
+    },
+    {
+      "id": "A-03",
+      "title": "Дубликаты и гонки не перезаписывают первый ответ",
+      "interfaces": [
+        "tool",
+        "cli",
+        "files"
+      ]
+    },
+    {
+      "id": "A-04",
+      "title": "Адресный ответ из главной изолирован по маршруту",
+      "interfaces": [
+        "cli",
+        "files",
+        "herdr"
+      ]
+    },
+    {
+      "id": "A-05",
+      "title": "Безопасность команды адресного ответа",
+      "interfaces": [
+        "tool",
+        "cli"
+      ]
+    },
+    {
+      "id": "A-06",
+      "title": "Один файл решения, состояние пишет координатор",
+      "interfaces": [
+        "tool",
+        "cli",
+        "files"
+      ]
+    },
+    {
+      "id": "A-07",
+      "title": "Отзыв вопроса освобождает слот и не является ответом",
+      "interfaces": [
+        "tool",
+        "tui",
+        "cli",
+        "files"
+      ]
+    },
+    {
+      "id": "A-08",
+      "title": "Отзыв несуществующего вопроса отклоняется",
+      "interfaces": [
+        "tool",
+        "cli",
+        "files"
+      ]
+    },
+    {
+      "id": "M-01",
+      "title": "Полный клавиатурный TUI-диалог",
+      "interfaces": [
+        "tui"
+      ]
+    },
+    {
+      "id": "M-02",
+      "title": "Escape скрывает или возвращает фокус без отмены вопроса",
+      "interfaces": [
+        "tui",
+        "tool"
+      ]
+    },
+    {
+      "id": "M-03",
+      "title": "Abort и ошибка не выбирают ответ",
+      "interfaces": [
+        "tui",
+        "session"
+      ]
+    },
+    {
+      "id": "M-04",
+      "title": "RPC использует штатные диалоги без timeout",
+      "interfaces": [
+        "rpc",
+        "tool"
+      ]
+    },
+    {
+      "id": "M-05",
+      "title": "Строка варианта RPC сопоставляется однозначно",
+      "interfaces": [
+        "rpc",
+        "tool"
+      ]
+    },
+    {
+      "id": "M-06",
+      "title": "Print и json не ждут ответа",
+      "interfaces": [
+        "tool"
+      ]
+    },
+    {
+      "id": "M-07",
+      "title": "Пакетный результат несёт полный вопрос владельцу",
+      "interfaces": [
+        "tool"
+      ]
+    },
+    {
+      "id": "S-01",
+      "title": "Внешний ответ доставляется без polling",
+      "interfaces": [
+        "session",
+        "tool",
+        "files"
+      ]
+    },
+    {
+      "id": "S-02",
+      "title": "Restart и ветвление сохраняют правильный вопрос",
+      "interfaces": [
+        "session",
+        "tool",
+        "tui"
+      ]
+    },
+    {
+      "id": "S-03",
+      "title": "Импорт вопроса только в новую сессию",
+      "interfaces": [
+        "session",
+        "herdr",
+        "tui"
+      ]
+    },
+    {
+      "id": "S-04",
+      "title": "Восстановление недостающей записи вопроса",
+      "interfaces": [
+        "session",
+        "tui",
+        "herdr"
+      ]
+    },
+    {
+      "id": "S-05",
+      "title": "Ответ без активного execute доставляется один раз",
+      "interfaces": [
+        "session",
+        "tool"
+      ]
+    },
+    {
+      "id": "S-06",
+      "title": "Координатор продолжает после ответа",
+      "interfaces": [
+        "session",
+        "tool"
+      ]
+    },
+    {
+      "id": "S-07",
+      "title": "Синтетический результат оборванного вызова",
+      "interfaces": [
+        "session"
+      ]
+    },
+    {
+      "id": "S-08",
+      "title": "Синтетический результат следует исходу",
+      "interfaces": [
+        "session",
+        "files"
+      ]
+    },
+    {
+      "id": "S-09",
+      "title": "Синтетический результат не подменяет выбор",
+      "interfaces": [
+        "session"
+      ]
+    },
+    {
+      "id": "S-10",
+      "title": "Синтетический результат без исхода не выдумывает ответ",
+      "interfaces": [
+        "session",
+        "files"
+      ]
+    },
+    {
+      "id": "S-11",
+      "title": "Расхождение содержимого даёт conflict",
+      "interfaces": [
+        "session",
+        "files"
+      ]
+    },
+    {
+      "id": "H-01",
+      "title": "Herdr blocked имеет сбалансированный жизненный цикл",
+      "interfaces": [
+        "herdr",
+        "tool",
+        "tui"
+      ]
+    },
+    {
+      "id": "H-02",
+      "title": "Восстановление blocked получает канонический cwd",
+      "interfaces": [
+        "herdr",
+        "tool"
+      ]
+    },
+    {
+      "id": "H-03",
+      "title": "Ожидающий вопрос не снимает blocked",
+      "interfaces": [
+        "herdr",
+        "tool",
+        "session"
+      ]
+    },
+    {
+      "id": "H-04",
+      "title": "Снятие blocked после ответа без активного execute",
+      "interfaces": [
+        "herdr",
+        "session"
+      ]
+    },
+    {
+      "id": "H-05",
+      "title": "Уведомление содержит полный вопрос и способ ответа",
+      "interfaces": [
+        "herdr",
+        "tool"
+      ]
+    },
+    {
+      "id": "H-06",
+      "title": "Смена сообщения у blocked создаёт только новое событие",
+      "interfaces": [
+        "herdr"
+      ]
+    },
+    {
+      "id": "H-07",
+      "title": "Смена вопроса без нового звука",
+      "interfaces": [
+        "herdr"
+      ]
+    },
+    {
+      "id": "H-08",
+      "title": "Многострочное body и навигация",
+      "interfaces": [
+        "herdr"
+      ]
+    },
+    {
+      "id": "H-09",
+      "title": "Протоколы Herdr и Pi не меняются",
+      "interfaces": [
+        "herdr"
+      ]
+    },
+    {
+      "id": "I-01",
+      "title": "Пакет объявлен по правилам Pi",
+      "interfaces": [
+        "manifest"
+      ]
+    },
+    {
+      "id": "I-02",
+      "title": "Собственный код пакета собирается из TypeScript",
+      "interfaces": [
+        "manifest"
+      ]
+    },
+    {
+      "id": "I-03",
+      "title": "Установка и удаление выполняются штатными командами Pi",
+      "interfaces": [
+        "live"
+      ]
+    },
+    {
+      "id": "I-04",
+      "title": "Собственного установщика и ручной правки настроек нет",
+      "interfaces": [
+        "manifest"
+      ]
+    },
+    {
+      "id": "I-05",
+      "title": "Установка не меняет чужие настройки и пакеты",
+      "interfaces": [
+        "manifest"
+      ]
+    },
+    {
+      "id": "I-06",
+      "title": "Инвентаризация waiting_user после установки",
+      "interfaces": [
+        "live"
+      ]
+    },
+    {
+      "id": "X-01",
+      "title": "Результат инструмента однозначен по статусу",
+      "interfaces": [
+        "tool"
+      ]
+    },
+    {
+      "id": "X-02",
+      "title": "Группа вопроса присутствует только при вопросе в outbox",
+      "interfaces": [
+        "tool"
+      ]
+    },
+    {
+      "id": "X-03",
+      "title": "isError и terminate результата однозначны по статусу",
+      "interfaces": [
+        "tool",
+        "session"
+      ]
+    },
+    {
+      "id": "X-04",
+      "title": "Новые ожидания не используют timeout и скрытый default",
+      "interfaces": [
+        "tool",
+        "session",
+        "clock"
+      ]
+    },
+    {
+      "id": "X-05",
+      "title": "Фальшивый набор доказывает контракт без внешних систем",
+      "interfaces": [
+        "tool",
+        "tui",
+        "rpc",
+        "session",
+        "herdr",
+        "manifest",
+        "cli",
+        "files",
+        "clock"
+      ]
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "Q-01-1",
+      "requirementId": "Q-01",
+      "title": "Полный допустимый запрос",
+      "live": false,
+      "interfaces": [
+        "tool"
+      ]
+    },
+    {
+      "id": "Q-01-2",
+      "requirementId": "Q-01",
+      "title": "Недопустимый идентификатор варианта",
+      "live": false,
+      "interfaces": [
+        "tool"
+      ]
+    },
+    {
+      "id": "Q-01-3",
+      "requirementId": "Q-01",
+      "title": "Недопустимый question_id",
+      "live": false,
+      "interfaces": [
+        "tool"
+      ]
+    },
+    {
+      "id": "Q-01-4",
+      "requirementId": "Q-01",
+      "title": "Нет строки «По документам»",
+      "live": false,
+      "interfaces": [
+        "tool"
+      ]
+    },
+    {
+      "id": "Q-01-5",
+      "requirementId": "Q-01",
+      "title": "Рекомендация не первая",
+      "live": false,
+      "interfaces": [
+        "tool"
+      ]
+    },
+    {
+      "id": "Q-02-1",
+      "requirementId": "Q-02",
+      "title": "Попытка передать маршрут аргументом",
+      "live": false,
+      "interfaces": [
+        "tool"
+      ]
+    },
+    {
+      "id": "R-01-1",
+      "requirementId": "R-01",
+      "title": "Task-owned маршрут",
+      "live": false,
+      "interfaces": [
+        "tool",
+        "cli"
+      ]
+    },
+    {
+      "id": "R-01-2",
+      "requirementId": "R-01",
+      "title": "Tool-managed маршрут",
+      "live": false,
+      "interfaces": [
+        "tool",
+        "cli"
+      ]
+    },
+    {
+      "id": "R-02-1",
+      "requirementId": "R-02",
+      "title": "Task-owned размещение",
+      "live": false,
+      "interfaces": [
+        "tool",
+        "cli",
+        "files"
+      ]
+    },
+    {
+      "id": "R-02-2",
+      "requirementId": "R-02",
+      "title": "Tool-managed размещение",
+      "live": false,
+      "interfaces": [
+        "tool",
+        "cli",
+        "files"
+      ]
+    },
+    {
+      "id": "R-02-3",
+      "requirementId": "R-02",
+      "title": "Изолированный тест",
+      "live": false,
+      "interfaces": [
+        "tool",
+        "cli",
+        "files"
+      ]
+    },
+    {
+      "id": "R-03-1",
+      "requirementId": "R-03",
+      "title": "Повтор ожидающего вопроса",
+      "live": false,
+      "interfaces": [
+        "tool",
+        "cli",
+        "files"
+      ]
+    },
+    {
+      "id": "R-03-2",
+      "requirementId": "R-03",
+      "title": "Повтор после ответа",
+      "live": false,
+      "interfaces": [
+        "tool",
+        "cli",
+        "files"
+      ]
+    },
+    {
+      "id": "R-03-3",
+      "requirementId": "R-03",
+      "title": "Исход без записи вопроса",
+      "live": false,
+      "interfaces": [
+        "tool",
+        "cli",
+        "files"
+      ]
+    },
+    {
+      "id": "R-03-4",
+      "requirementId": "R-03",
+      "title": "Конфликт содержимого",
+      "live": false,
+      "interfaces": [
+        "tool",
+        "cli",
+        "files"
+      ]
+    },
+    {
+      "id": "R-03-5",
+      "requirementId": "R-03",
+      "title": "Независимые координаторы",
+      "live": false,
+      "interfaces": [
+        "tool",
+        "cli",
+        "files"
+      ]
+    },
+    {
+      "id": "R-04-1",
+      "requirementId": "R-04",
+      "title": "Второй вопрос одного координатора",
+      "live": false,
+      "interfaces": [
+        "tool",
+        "cli",
+        "files"
+      ]
+    },
+    {
+      "id": "R-04-2",
+      "requirementId": "R-04",
+      "title": "Нечитаемый claim",
+      "live": false,
+      "interfaces": [
+        "tool",
+        "cli",
+        "files"
+      ]
+    },
+    {
+      "id": "R-05-1",
+      "requirementId": "R-05",
+      "title": "Одновременное создание из двух процессов",
+      "live": false,
+      "interfaces": [
+        "cli",
+        "parallel",
+        "files"
+      ]
+    },
+    {
+      "id": "R-05-2",
+      "requirementId": "R-05",
+      "title": "Одновременный одинаковый вызов одного id",
+      "live": false,
+      "interfaces": [
+        "cli",
+        "parallel",
+        "files"
+      ]
+    },
+    {
+      "id": "R-05-3",
+      "requirementId": "R-05",
+      "title": "Одновременный конфликтующий вызов одного id",
+      "live": false,
+      "interfaces": [
+        "cli",
+        "parallel",
+        "files"
+      ]
+    },
+    {
+      "id": "R-05-4",
+      "requirementId": "R-05",
+      "title": "Устаревший claim",
+      "live": false,
+      "interfaces": [
+        "cli",
+        "parallel",
+        "files"
+      ]
+    },
+    {
+      "id": "R-05-5",
+      "requirementId": "R-05",
+      "title": "Два одновременных перехода после разрешения X",
+      "live": false,
+      "interfaces": [
+        "cli",
+        "parallel",
+        "files"
+      ]
+    },
+    {
+      "id": "R-06-1",
+      "requirementId": "R-06",
+      "title": "Вопрос ожидает",
+      "live": false,
+      "interfaces": [
+        "tool",
+        "cli",
+        "tui",
+        "files"
+      ]
+    },
+    {
+      "id": "R-06-2",
+      "requirementId": "R-06",
+      "title": "Вопрос разрешён",
+      "live": false,
+      "interfaces": [
+        "tool",
+        "cli",
+        "tui",
+        "files"
+      ]
+    },
+    {
+      "id": "R-07-1",
+      "requirementId": "R-07",
+      "title": "Сбой UI после сохранения",
+      "live": false,
+      "interfaces": [
+        "tool",
+        "session"
+      ]
+    },
+    {
+      "id": "R-07-2",
+      "requirementId": "R-07",
+      "title": "Эфемерная сессия",
+      "live": false,
+      "interfaces": [
+        "tool",
+        "session"
+      ]
+    },
+    {
+      "id": "A-01-1",
+      "requirementId": "A-01",
+      "title": "Ответ из диалога",
+      "live": false,
+      "interfaces": [
+        "tool",
+        "tui",
+        "cli",
+        "files"
+      ]
+    },
+    {
+      "id": "A-01-2",
+      "requirementId": "A-01",
+      "title": "Ответ командой во время ожидания",
+      "live": false,
+      "interfaces": [
+        "tool",
+        "tui",
+        "cli",
+        "files"
+      ]
+    },
+    {
+      "id": "A-01-3",
+      "requirementId": "A-01",
+      "title": "Несуществующий вариант",
+      "live": false,
+      "interfaces": [
+        "tool",
+        "tui",
+        "cli",
+        "files"
+      ]
+    },
+    {
+      "id": "A-01-4",
+      "requirementId": "A-01",
+      "title": "Ответ без живого процесса",
+      "live": false,
+      "interfaces": [
+        "tool",
+        "tui",
+        "cli",
+        "files"
+      ]
+    },
+    {
+      "id": "A-01-5",
+      "requirementId": "A-01",
+      "title": "Ответ после отзыва",
+      "live": false,
+      "interfaces": [
+        "tool",
+        "tui",
+        "cli",
+        "files"
+      ]
+    },
+    {
+      "id": "A-01-6",
+      "requirementId": "A-01",
+      "title": "Одновременные ответ и отзыв",
+      "live": false,
+      "interfaces": [
+        "tool",
+        "tui",
+        "cli",
+        "files"
+      ]
+    },
+    {
+      "id": "A-02-1",
+      "requirementId": "A-02",
+      "title": "Ответ из главной при активной ветви без вопроса",
+      "live": false,
+      "interfaces": [
+        "session",
+        "tool"
+      ]
+    },
+    {
+      "id": "A-03-1",
+      "requirementId": "A-03",
+      "title": "Одинаковый повтор",
+      "live": false,
+      "interfaces": [
+        "tool",
+        "cli",
+        "files"
+      ]
+    },
+    {
+      "id": "A-03-2",
+      "requirementId": "A-03",
+      "title": "Другой ответ после принятия",
+      "live": false,
+      "interfaces": [
+        "tool",
+        "cli",
+        "files"
+      ]
+    },
+    {
+      "id": "A-03-3",
+      "requirementId": "A-03",
+      "title": "Одновременные разные ответы",
+      "live": false,
+      "interfaces": [
+        "tool",
+        "cli",
+        "files"
+      ]
+    },
+    {
+      "id": "A-04-1",
+      "requirementId": "A-04",
+      "title": "Два координатора ждут ответа",
+      "live": false,
+      "interfaces": [
+        "cli",
+        "files",
+        "herdr"
+      ]
+    },
+    {
+      "id": "A-04-2",
+      "requirementId": "A-04",
+      "title": "Чужой workspace",
+      "live": false,
+      "interfaces": [
+        "cli",
+        "files",
+        "herdr"
+      ]
+    },
+    {
+      "id": "A-04-3",
+      "requirementId": "A-04",
+      "title": "Запрещённый канал главной",
+      "live": false,
+      "interfaces": [
+        "cli",
+        "files",
+        "herdr"
+      ]
+    },
+    {
+      "id": "A-05-1",
+      "requirementId": "A-05",
+      "title": "Команда безопасна при пробелах и кавычках",
+      "live": false,
+      "interfaces": [
+        "tool",
+        "cli"
+      ]
+    },
+    {
+      "id": "A-06-1",
+      "requirementId": "A-06",
+      "title": "Файл решения и требование отражения",
+      "live": false,
+      "interfaces": [
+        "tool",
+        "cli",
+        "files"
+      ]
+    },
+    {
+      "id": "A-06-2",
+      "requirementId": "A-06",
+      "title": "Повторная проекция после restart",
+      "live": false,
+      "interfaces": [
+        "tool",
+        "cli",
+        "files"
+      ]
+    },
+    {
+      "id": "A-06-3",
+      "requirementId": "A-06",
+      "title": "Отсутствующий раздел правил не создаётся",
+      "live": false,
+      "interfaces": [
+        "tool",
+        "cli",
+        "files"
+      ]
+    },
+    {
+      "id": "A-06-4",
+      "requirementId": "A-06",
+      "title": "Пакетный ответ без живого процесса",
+      "live": false,
+      "interfaces": [
+        "tool",
+        "cli",
+        "files"
+      ]
+    },
+    {
+      "id": "A-06-5",
+      "requirementId": "A-06",
+      "title": "Tool-managed режим без файла решения",
+      "live": false,
+      "interfaces": [
+        "tool",
+        "cli",
+        "files"
+      ]
+    },
+    {
+      "id": "A-07-1",
+      "requirementId": "A-07",
+      "title": "Отзыв ожидающего вопроса",
+      "live": false,
+      "interfaces": [
+        "tool",
+        "tui",
+        "cli",
+        "files"
+      ]
+    },
+    {
+      "id": "A-07-2",
+      "requirementId": "A-07",
+      "title": "Отзыв после ответа",
+      "live": false,
+      "interfaces": [
+        "tool",
+        "tui",
+        "cli",
+        "files"
+      ]
+    },
+    {
+      "id": "A-07-3",
+      "requirementId": "A-07",
+      "title": "Повторный отзыв",
+      "live": false,
+      "interfaces": [
+        "tool",
+        "tui",
+        "cli",
+        "files"
+      ]
+    },
+    {
+      "id": "A-07-4",
+      "requirementId": "A-07",
+      "title": "Внешний отзыв при активном вызове",
+      "live": false,
+      "interfaces": [
+        "tool",
+        "tui",
+        "cli",
+        "files"
+      ]
+    },
+    {
+      "id": "A-07-5",
+      "requirementId": "A-07",
+      "title": "Повторный вызов после отзыва",
+      "live": false,
+      "interfaces": [
+        "tool",
+        "tui",
+        "cli",
+        "files"
+      ]
+    },
+    {
+      "id": "A-08-1",
+      "requirementId": "A-08",
+      "title": "Отзыв несуществующего вопроса",
+      "live": false,
+      "interfaces": [
+        "tool",
+        "cli",
+        "files"
+      ]
+    },
+    {
+      "id": "M-01-1",
+      "requirementId": "M-01",
+      "title": "Длинный полный контекст",
+      "live": false,
+      "interfaces": [
+        "tui"
+      ]
+    },
+    {
+      "id": "M-01-2",
+      "requirementId": "M-01",
+      "title": "Узкая и широкая отрисовка",
+      "live": false,
+      "interfaces": [
+        "tui"
+      ]
+    },
+    {
+      "id": "M-01-3",
+      "requirementId": "M-01",
+      "title": "Выбор рекомендованного варианта",
+      "live": false,
+      "interfaces": [
+        "tui"
+      ]
+    },
+    {
+      "id": "M-01-4",
+      "requirementId": "M-01",
+      "title": "Свободный ответ",
+      "live": false,
+      "interfaces": [
+        "tui"
+      ]
+    },
+    {
+      "id": "M-01-5",
+      "requirementId": "M-01",
+      "title": "Пустой свободный ответ",
+      "live": false,
+      "interfaces": [
+        "tui"
+      ]
+    },
+    {
+      "id": "M-02-1",
+      "requirementId": "M-02",
+      "title": "Escape в редакторе",
+      "live": false,
+      "interfaces": [
+        "tui",
+        "tool"
+      ]
+    },
+    {
+      "id": "M-02-2",
+      "requirementId": "M-02",
+      "title": "Escape в основном окне",
+      "live": false,
+      "interfaces": [
+        "tui",
+        "tool"
+      ]
+    },
+    {
+      "id": "M-02-3",
+      "requirementId": "M-02",
+      "title": "Повторное открытие",
+      "live": false,
+      "interfaces": [
+        "tui",
+        "tool"
+      ]
+    },
+    {
+      "id": "M-03-1",
+      "requirementId": "M-03",
+      "title": "Abort во время TUI",
+      "live": false,
+      "interfaces": [
+        "tui",
+        "session"
+      ]
+    },
+    {
+      "id": "M-03-2",
+      "requirementId": "M-03",
+      "title": "Reload во время ожидания",
+      "live": false,
+      "interfaces": [
+        "tui",
+        "session"
+      ]
+    },
+    {
+      "id": "M-03-3",
+      "requirementId": "M-03",
+      "title": "Ошибка компонента",
+      "live": false,
+      "interfaces": [
+        "tui",
+        "session"
+      ]
+    },
+    {
+      "id": "M-04-1",
+      "requirementId": "M-04",
+      "title": "Выбор в RPC",
+      "live": false,
+      "interfaces": [
+        "rpc",
+        "tool"
+      ]
+    },
+    {
+      "id": "M-04-2",
+      "requirementId": "M-04",
+      "title": "Свободный ответ в RPC",
+      "live": false,
+      "interfaces": [
+        "rpc",
+        "tool"
+      ]
+    },
+    {
+      "id": "M-04-3",
+      "requirementId": "M-04",
+      "title": "Cancel в RPC",
+      "live": false,
+      "interfaces": [
+        "rpc",
+        "tool"
+      ]
+    },
+    {
+      "id": "M-04-4",
+      "requirementId": "M-04",
+      "title": "Режим без панели Herdr",
+      "live": false,
+      "interfaces": [
+        "rpc",
+        "tool"
+      ]
+    },
+    {
+      "id": "M-05-1",
+      "requirementId": "M-05",
+      "title": "Совпадающие подписи вариантов",
+      "live": false,
+      "interfaces": [
+        "rpc",
+        "tool"
+      ]
+    },
+    {
+      "id": "M-06-1",
+      "requirementId": "M-06",
+      "title": "Пакетный вызов без UI",
+      "live": false,
+      "interfaces": [
+        "tool"
+      ]
+    },
+    {
+      "id": "M-06-2",
+      "requirementId": "M-06",
+      "title": "Пакетный повтор ожидающего вопроса",
+      "live": false,
+      "interfaces": [
+        "tool"
+      ]
+    },
+    {
+      "id": "M-06-3",
+      "requirementId": "M-06",
+      "title": "Пакетный повтор после ответа",
+      "live": false,
+      "interfaces": [
+        "tool"
+      ]
+    },
+    {
+      "id": "M-07-1",
+      "requirementId": "M-07",
+      "title": "Полный вопрос в пакетном результате",
+      "live": false,
+      "interfaces": [
+        "tool"
+      ]
+    },
+    {
+      "id": "S-01-1",
+      "requirementId": "S-01",
+      "title": "Ответ создан до восстановления",
+      "live": false,
+      "interfaces": [
+        "session",
+        "tool",
+        "files"
+      ]
+    },
+    {
+      "id": "S-01-2",
+      "requirementId": "S-01",
+      "title": "Ответ создан другим процессом при активном ожидании",
+      "live": false,
+      "interfaces": [
+        "session",
+        "tool",
+        "files"
+      ]
+    },
+    {
+      "id": "S-01-3",
+      "requirementId": "S-01",
+      "title": "Завершение жизненного цикла",
+      "live": false,
+      "interfaces": [
+        "session",
+        "tool",
+        "files"
+      ]
+    },
+    {
+      "id": "S-01-4",
+      "requirementId": "S-01",
+      "title": "Пакетный режим",
+      "live": false,
+      "interfaces": [
+        "session",
+        "tool",
+        "files"
+      ]
+    },
+    {
+      "id": "S-01-5",
+      "requirementId": "S-01",
+      "title": "Потерянное событие файловой системы",
+      "live": false,
+      "interfaces": [
+        "session",
+        "tool",
+        "files"
+      ]
+    },
+    {
+      "id": "S-02-1",
+      "requirementId": "S-02",
+      "title": "Restart с ожидающим вопросом",
+      "live": false,
+      "interfaces": [
+        "session",
+        "tool",
+        "tui"
+      ]
+    },
+    {
+      "id": "S-02-2",
+      "requirementId": "S-02",
+      "title": "Переход в ветвь без вопроса",
+      "live": false,
+      "interfaces": [
+        "session",
+        "tool",
+        "tui"
+      ]
+    },
+    {
+      "id": "S-02-3",
+      "requirementId": "S-02",
+      "title": "Возврат в ветвь с ответом",
+      "live": false,
+      "interfaces": [
+        "session",
+        "tool",
+        "tui"
+      ]
+    },
+    {
+      "id": "S-02-4",
+      "requirementId": "S-02",
+      "title": "Ответ по старому уведомлению после новой сессии",
+      "live": false,
+      "interfaces": [
+        "session",
+        "tool",
+        "tui"
+      ]
+    },
+    {
+      "id": "S-03-1",
+      "requirementId": "S-03",
+      "title": "Новая сессия той же задачи",
+      "live": false,
+      "interfaces": [
+        "session",
+        "herdr",
+        "tui"
+      ]
+    },
+    {
+      "id": "S-03-2",
+      "requirementId": "S-03",
+      "title": "Возобновление сессии на ветви без вопроса",
+      "live": false,
+      "interfaces": [
+        "session",
+        "herdr",
+        "tui"
+      ]
+    },
+    {
+      "id": "S-03-3",
+      "requirementId": "S-03",
+      "title": "Восстановление после отзыва",
+      "live": false,
+      "interfaces": [
+        "session",
+        "herdr",
+        "tui"
+      ]
+    },
+    {
+      "id": "S-04-1",
+      "requirementId": "S-04",
+      "title": "Запись вопроса создана, custom entry ещё нет",
+      "live": false,
+      "interfaces": [
+        "session",
+        "tui",
+        "herdr"
+      ]
+    },
+    {
+      "id": "S-05-1",
+      "requirementId": "S-05",
+      "title": "Ответ после жёсткого restart",
+      "live": false,
+      "interfaces": [
+        "session",
+        "tool"
+      ]
+    },
+    {
+      "id": "S-05-2",
+      "requirementId": "S-05",
+      "title": "Повторное восстановление доставленного ответа",
+      "live": false,
+      "interfaces": [
+        "session",
+        "tool"
+      ]
+    },
+    {
+      "id": "S-06-1",
+      "requirementId": "S-06",
+      "title": "Продолжение после ответа",
+      "live": false,
+      "interfaces": [
+        "session",
+        "tool"
+      ]
+    },
+    {
+      "id": "S-07-1",
+      "requirementId": "S-07",
+      "title": "Несколько оборванных вызовов",
+      "live": false,
+      "interfaces": [
+        "session"
+      ]
+    },
+    {
+      "id": "S-07-2",
+      "requirementId": "S-07",
+      "title": "Изменение только копии запроса",
+      "live": false,
+      "interfaces": [
+        "session"
+      ]
+    },
+    {
+      "id": "S-08-1",
+      "requirementId": "S-08",
+      "title": "Dangling toolCall с сохранённым ответом",
+      "live": false,
+      "interfaces": [
+        "session",
+        "files"
+      ]
+    },
+    {
+      "id": "S-08-2",
+      "requirementId": "S-08",
+      "title": "Dangling toolCall после отзыва",
+      "live": false,
+      "interfaces": [
+        "session",
+        "files"
+      ]
+    },
+    {
+      "id": "S-08-3",
+      "requirementId": "S-08",
+      "title": "Оборванный вызов ask_user_withdraw с исходом",
+      "live": false,
+      "interfaces": [
+        "session",
+        "files"
+      ]
+    },
+    {
+      "id": "S-09-1",
+      "requirementId": "S-09",
+      "title": "Штатный abort уже сохранил toolResult",
+      "live": false,
+      "interfaces": [
+        "session"
+      ]
+    },
+    {
+      "id": "S-09-2",
+      "requirementId": "S-09",
+      "title": "Чужой оборванный вызов",
+      "live": false,
+      "interfaces": [
+        "session"
+      ]
+    },
+    {
+      "id": "S-10-1",
+      "requirementId": "S-10",
+      "title": "Dangling toolCall без ответа",
+      "live": false,
+      "interfaces": [
+        "session",
+        "files"
+      ]
+    },
+    {
+      "id": "S-10-2",
+      "requirementId": "S-10",
+      "title": "Оборванный вызов без сохранённого вопроса",
+      "live": false,
+      "interfaces": [
+        "session",
+        "files"
+      ]
+    },
+    {
+      "id": "S-10-3",
+      "requirementId": "S-10",
+      "title": "Оборванный вызов ask_user_withdraw без исхода",
+      "live": false,
+      "interfaces": [
+        "session",
+        "files"
+      ]
+    },
+    {
+      "id": "S-11-1",
+      "requirementId": "S-11",
+      "title": "Dangling toolCall с конфликтом содержимого",
+      "live": false,
+      "interfaces": [
+        "session",
+        "files"
+      ]
+    },
+    {
+      "id": "S-11-2",
+      "requirementId": "S-11",
+      "title": "Dangling toolCall с исходом и конфликтом содержимого",
+      "live": false,
+      "interfaces": [
+        "session",
+        "files"
+      ]
+    },
+    {
+      "id": "H-01-1",
+      "requirementId": "H-01",
+      "title": "Создание вопроса",
+      "live": false,
+      "interfaces": [
+        "herdr",
+        "tool",
+        "tui"
+      ]
+    },
+    {
+      "id": "H-01-2",
+      "requirementId": "H-01",
+      "title": "Ответ после скрытия overlay",
+      "live": false,
+      "interfaces": [
+        "herdr",
+        "tool",
+        "tui"
+      ]
+    },
+    {
+      "id": "H-01-3",
+      "requirementId": "H-01",
+      "title": "Повторное открытие",
+      "live": false,
+      "interfaces": [
+        "herdr",
+        "tool",
+        "tui"
+      ]
+    },
+    {
+      "id": "H-01-4",
+      "requirementId": "H-01",
+      "title": "Последовательный вопрос без наложения",
+      "live": false,
+      "interfaces": [
+        "herdr",
+        "tool",
+        "tui"
+      ]
+    },
+    {
+      "id": "H-01-5",
+      "requirementId": "H-01",
+      "title": "Режим вне tui",
+      "live": false,
+      "interfaces": [
+        "herdr",
+        "tool",
+        "tui"
+      ]
+    },
+    {
+      "id": "H-01-6",
+      "requirementId": "H-01",
+      "title": "Восстановление blocked после reload",
+      "live": false,
+      "interfaces": [
+        "herdr",
+        "tool",
+        "tui"
+      ]
+    },
+    {
+      "id": "H-02-1",
+      "requirementId": "H-02",
+      "title": "Восстановление после смены сессии на другой cwd",
+      "live": false,
+      "interfaces": [
+        "herdr",
+        "tool"
+      ]
+    },
+    {
+      "id": "H-03-1",
+      "requirementId": "H-03",
+      "title": "Переход в ветвь без вопроса не снимает blocked",
+      "live": false,
+      "interfaces": [
+        "herdr",
+        "tool",
+        "session"
+      ]
+    },
+    {
+      "id": "H-03-2",
+      "requirementId": "H-03",
+      "title": "Abort без ответа",
+      "live": false,
+      "interfaces": [
+        "herdr",
+        "tool",
+        "session"
+      ]
+    },
+    {
+      "id": "H-04-1",
+      "requirementId": "H-04",
+      "title": "Ответ без активного execute",
+      "live": false,
+      "interfaces": [
+        "herdr",
+        "session"
+      ]
+    },
+    {
+      "id": "H-04-2",
+      "requirementId": "H-04",
+      "title": "Переход в ветвь без вопроса после разрешения",
+      "live": false,
+      "interfaces": [
+        "herdr",
+        "session"
+      ]
+    },
+    {
+      "id": "H-05-1",
+      "requirementId": "H-05",
+      "title": "Полный notification text",
+      "live": false,
+      "interfaces": [
+        "herdr",
+        "tool"
+      ]
+    },
+    {
+      "id": "H-05-2",
+      "requirementId": "H-05",
+      "title": "Длинный вопрос в данных Herdr",
+      "live": false,
+      "interfaces": [
+        "herdr",
+        "tool"
+      ]
+    },
+    {
+      "id": "H-06-1",
+      "requirementId": "H-06",
+      "title": "Новый вопрос при сохранённом blocked",
+      "live": false,
+      "interfaces": [
+        "herdr"
+      ]
+    },
+    {
+      "id": "H-06-2",
+      "requirementId": "H-06",
+      "title": "Повтор неизменного сообщения",
+      "live": false,
+      "interfaces": [
+        "herdr"
+      ]
+    },
+    {
+      "id": "H-06-3",
+      "requirementId": "H-06",
+      "title": "Другой источник",
+      "live": false,
+      "interfaces": [
+        "herdr"
+      ]
+    },
+    {
+      "id": "H-07-1",
+      "requirementId": "H-07",
+      "title": "Смена вопроса не повторяет звук",
+      "live": false,
+      "interfaces": [
+        "herdr"
+      ]
+    },
+    {
+      "id": "H-07-2",
+      "requirementId": "H-07",
+      "title": "Первый вход в blocked даёт один Request",
+      "live": false,
+      "interfaces": [
+        "herdr"
+      ]
+    },
+    {
+      "id": "H-08-1",
+      "requirementId": "H-08",
+      "title": "Перенос полного вопроса",
+      "live": false,
+      "interfaces": [
+        "herdr"
+      ]
+    },
+    {
+      "id": "H-08-2",
+      "requirementId": "H-08",
+      "title": "Недостаточная высота",
+      "live": false,
+      "interfaces": [
+        "herdr"
+      ]
+    },
+    {
+      "id": "H-08-3",
+      "requirementId": "H-08",
+      "title": "Переход к панели",
+      "live": false,
+      "interfaces": [
+        "herdr"
+      ]
+    },
+    {
+      "id": "H-08-4",
+      "requirementId": "H-08",
+      "title": "Смена вопроса на том же pane",
+      "live": false,
+      "interfaces": [
+        "herdr"
+      ]
+    },
+    {
+      "id": "H-09-1",
+      "requirementId": "H-09",
+      "title": "Общий notification.show",
+      "live": false,
+      "interfaces": [
+        "herdr"
+      ]
+    },
+    {
+      "id": "H-09-2",
+      "requirementId": "H-09",
+      "title": "Замороженные wire fixtures",
+      "live": false,
+      "interfaces": [
+        "herdr"
+      ]
+    },
+    {
+      "id": "H-09-3",
+      "requirementId": "H-09",
+      "title": "Нет второго отправителя состояния",
+      "live": false,
+      "interfaces": [
+        "herdr"
+      ]
+    },
+    {
+      "id": "I-01-1",
+      "requirementId": "I-01",
+      "title": "Манифест полноценного пакета",
+      "live": false,
+      "interfaces": [
+        "manifest"
+      ]
+    },
+    {
+      "id": "I-02-1",
+      "requirementId": "I-02",
+      "title": "Сборка и проверка типов",
+      "live": false,
+      "interfaces": [
+        "manifest"
+      ]
+    },
+    {
+      "id": "I-03-1",
+      "requirementId": "I-03",
+      "title": "Живая приёмка — установка и список пакетов",
+      "live": true,
+      "interfaces": [
+        "live"
+      ]
+    },
+    {
+      "id": "I-03-2",
+      "requirementId": "I-03",
+      "title": "Живая приёмка — повторная установка того же пути",
+      "live": true,
+      "interfaces": [
+        "live"
+      ]
+    },
+    {
+      "id": "I-03-3",
+      "requirementId": "I-03",
+      "title": "Живая приёмка — удаление штатной командой",
+      "live": true,
+      "interfaces": [
+        "live"
+      ]
+    },
+    {
+      "id": "I-03-4",
+      "requirementId": "I-03",
+      "title": "Живая приёмка — загрузка вне доверенного проекта",
+      "live": true,
+      "interfaces": [
+        "live"
+      ]
+    },
+    {
+      "id": "I-03-5",
+      "requirementId": "I-03",
+      "title": "Живая приёмка — официальная integration",
+      "live": true,
+      "interfaces": [
+        "live"
+      ]
+    },
+    {
+      "id": "I-04-1",
+      "requirementId": "I-04",
+      "title": "Инструкция установки без собственного установщика",
+      "live": false,
+      "interfaces": [
+        "manifest"
+      ]
+    },
+    {
+      "id": "I-05-1",
+      "requirementId": "I-05",
+      "title": "Живая приёмка — чужие ключи и пакеты сохраняются",
+      "live": true,
+      "interfaces": [
+        "live"
+      ]
+    },
+    {
+      "id": "I-05-2",
+      "requirementId": "I-05",
+      "title": "Тесты и CLI не пишут настройки",
+      "live": false,
+      "interfaces": [
+        "manifest"
+      ]
+    },
+    {
+      "id": "I-06-1",
+      "requirementId": "I-06",
+      "title": "Живая приёмка — перечень после установки",
+      "live": true,
+      "interfaces": [
+        "live"
+      ]
+    },
+    {
+      "id": "I-06-2",
+      "requirementId": "I-06",
+      "title": "Живая приёмка — существующий вопрос до миграции",
+      "live": true,
+      "interfaces": [
+        "live"
+      ]
+    },
+    {
+      "id": "X-01-1",
+      "requirementId": "X-01",
+      "title": "Ошибка валидации",
+      "live": false,
+      "interfaces": [
+        "tool"
+      ]
+    },
+    {
+      "id": "X-01-2",
+      "requirementId": "X-01",
+      "title": "Занятый слот",
+      "live": false,
+      "interfaces": [
+        "tool"
+      ]
+    },
+    {
+      "id": "X-01-3",
+      "requirementId": "X-01",
+      "title": "Конфликт содержимого",
+      "live": false,
+      "interfaces": [
+        "tool"
+      ]
+    },
+    {
+      "id": "X-01-4",
+      "requirementId": "X-01",
+      "title": "Сбой после сохранения вопроса",
+      "live": false,
+      "interfaces": [
+        "tool"
+      ]
+    },
+    {
+      "id": "X-01-5",
+      "requirementId": "X-01",
+      "title": "Принятый ответ",
+      "live": false,
+      "interfaces": [
+        "tool"
+      ]
+    },
+    {
+      "id": "X-01-6",
+      "requirementId": "X-01",
+      "title": "Ответ уже принят",
+      "live": false,
+      "interfaces": [
+        "tool"
+      ]
+    },
+    {
+      "id": "X-01-7",
+      "requirementId": "X-01",
+      "title": "Ответ из главной при живом вызове",
+      "live": false,
+      "interfaces": [
+        "tool"
+      ]
+    },
+    {
+      "id": "X-02-1",
+      "requirementId": "X-02",
+      "title": "Группа вопроса отсутствует при исходе без записи вопроса",
+      "live": false,
+      "interfaces": [
+        "tool"
+      ]
+    },
+    {
+      "id": "X-03-1",
+      "requirementId": "X-03",
+      "title": "Прерывание",
+      "live": false,
+      "interfaces": [
+        "tool",
+        "session"
+      ]
+    },
+    {
+      "id": "X-03-2",
+      "requirementId": "X-03",
+      "title": "Отзыв",
+      "live": false,
+      "interfaces": [
+        "tool",
+        "session"
+      ]
+    },
+    {
+      "id": "X-03-3",
+      "requirementId": "X-03",
+      "title": "Синтетический результат оборванного вызова",
+      "live": false,
+      "interfaces": [
+        "tool",
+        "session"
+      ]
+    },
+    {
+      "id": "X-04-1",
+      "requirementId": "X-04",
+      "title": "Длительное отсутствие ответа",
+      "live": false,
+      "interfaces": [
+        "tool",
+        "session",
+        "clock"
+      ]
+    },
+    {
+      "id": "X-04-2",
+      "requirementId": "X-04",
+      "title": "Запрещённые часы в фальшивом наборе",
+      "live": false,
+      "interfaces": [
+        "tool",
+        "session",
+        "clock"
+      ]
+    },
+    {
+      "id": "X-05-1",
+      "requirementId": "X-05",
+      "title": "Матрица TUI и состояний",
+      "live": false,
+      "interfaces": [
+        "tool",
+        "tui",
+        "rpc",
+        "session",
+        "herdr",
+        "manifest",
+        "cli",
+        "files",
+        "clock"
+      ]
+    },
+    {
+      "id": "X-05-2",
+      "requirementId": "X-05",
+      "title": "Матрица ядра и режимов",
+      "live": false,
+      "interfaces": [
+        "tool",
+        "tui",
+        "rpc",
+        "session",
+        "herdr",
+        "manifest",
+        "cli",
+        "files",
+        "clock"
+      ]
+    },
+    {
+      "id": "X-05-3",
+      "requirementId": "X-05",
+      "title": "Матрица контракта, отзыва и гонок",
+      "live": false,
+      "interfaces": [
+        "tool",
+        "tui",
+        "rpc",
+        "session",
+        "herdr",
+        "manifest",
+        "cli",
+        "files",
+        "clock"
+      ]
+    },
+    {
+      "id": "X-05-4",
+      "requirementId": "X-05",
+      "title": "Матрица восстановления",
+      "live": false,
+      "interfaces": [
+        "tool",
+        "tui",
+        "rpc",
+        "session",
+        "herdr",
+        "manifest",
+        "cli",
+        "files",
+        "clock"
+      ]
+    },
+    {
+      "id": "X-05-5",
+      "requirementId": "X-05",
+      "title": "Матрица Herdr",
+      "live": false,
+      "interfaces": [
+        "tool",
+        "tui",
+        "rpc",
+        "session",
+        "herdr",
+        "manifest",
+        "cli",
+        "files",
+        "clock"
+      ]
+    },
+    {
+      "id": "X-05-6",
+      "requirementId": "X-05",
+      "title": "Матрица манифеста и команд",
+      "live": false,
+      "interfaces": [
+        "tool",
+        "tui",
+        "rpc",
+        "session",
+        "herdr",
+        "manifest",
+        "cli",
+        "files",
+        "clock"
+      ]
+    },
+    {
+      "id": "X-05-7",
+      "requirementId": "X-05",
+      "title": "Готовность оснастки",
+      "live": false,
+      "interfaces": [
+        "tool",
+        "tui",
+        "rpc",
+        "session",
+        "herdr",
+        "manifest",
+        "cli",
+        "files",
+        "clock"
+      ]
+    }
+  ]
+}

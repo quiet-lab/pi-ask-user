@@ -14,7 +14,11 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "node --test tests/package.test.mjs",
+    "test": "npm run test:package && npm run test:harness",
+    "test:package": "node --test tests/package.test.mjs",
+    "test:harness": "node --test tests/harness/fake/",
+    "test:coverage": "node --enable-source-maps --experimental-test-coverage --test tests/package.test.mjs",
+    "test:scenarios": "node tests/harness/drivers/scenario-map.mjs",
     "prepare": "npm run build"
   },
   "peerDependencies": {
