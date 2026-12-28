@@ -777,16 +777,18 @@ Polling, `setInterval` и `setTimeout` для ожидания ответа MUST
 
 ### Requirement: [S-04] Восстановление недостающей записи вопроса
 
-Если запись вопроса в outbox создана, а `ask_user.question` нет, на
-`session_start` той же сессии запись SHALL восстанавливаться из outbox один
-раз, если ветвь содержит вызов `ask_user` с этим `question_id`; различие
-`session_file` не требуется, ветвь без вызова вопрос MUST NOT импортировать.
-В `tui` SHALL открываться TUI-overlay и Herdr blocked, в `rpc` вопрос доступен
-через `/ask-user open` (`S-02-1`). Второй вопрос и запись MUST NOT создаваться.
+Если запись вопроса в outbox создана, `ask_user.question` и исход
+`resolutions/<question_id>.json` отсутствуют (`R-06`), запись SHALL
+восстанавливаться на `session_start` той же сессии один раз при вызове
+`ask_user` с этим `question_id` в ветви; `session_file` может совпадать. Без
+вызова ветвь MUST NOT импортировать. Без исхода в `tui` SHALL открываться
+overlay и `active:true`, в `rpc` — по `S-02-1`. При исходе восстановление,
+overlay и `active:true` MUST NOT выполняться (`S-03-3`, `R-06-2`).
 
 #### Scenario: [S-04-1] Запись вопроса создана, custom entry ещё нет
 - **GIVEN** режим равен `tui`, `pending.json` и `questions/<question_id>.json`
-  созданы, а `ask_user.question` в активной ветви отсутствует из-за сбоя
+  созданы, исход `resolutions/<question_id>.json` отсутствует, а
+  `ask_user.question` в активной ветви отсутствует из-за сбоя
 - **WHEN** выполняется `session_start` той же сессии, а ветвь содержит вызов
   `ask_user` с этим `question_id`
 - **THEN** добавляется ровно одна запись `ask_user.question`, открывается
