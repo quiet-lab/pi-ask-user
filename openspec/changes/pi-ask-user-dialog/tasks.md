@@ -283,7 +283,7 @@
 
 ## HERDR-PKG — события Herdr со стороны пакета
 
-- [ ] HERDR-PKG-1 Передавать `herdr:blocked` `{active:true,label:fullNotificationText}`
+- [x] HERDR-PKG-1 Передавать `herdr:blocked` `{active:true,label:fullNotificationText}`
   при создании ожидающего вопроса и в ответ на запрос восстановления
   `herdr:blocked:restore`, а `{active:false}` — только после разрешения вопроса
   (ответ или отзыв), и только в режиме `tui`. Пока вопрос ожидает, blocked не
@@ -302,7 +302,7 @@
   `PI_COORDINATOR_TASK_DIR`) и отвечает синхронно, не завися от порядка
   обработчиков `session_start`. Не создавать второго отправителя
   `pane.report_agent` (`H-01`…`H-05`, `H-09-3`).
-- [ ] HERDR-PKG-2 Написать фальшивый набор Herdr со стороны пакета с двойниками
+- [x] HERDR-PKG-2 Написать фальшивый набор Herdr со стороны пакета с двойниками
   сокетов, буферов и фальшивым Pi context без живых панелей и сети: полный
   notification text, смена вопроса без повторного звука Request, первый вход
   в `blocked` даёт один Request, восстановление blocked по запросу

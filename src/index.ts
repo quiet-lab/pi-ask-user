@@ -24,6 +24,7 @@ import {
   type ResultStatus,
 } from "./format.js";
 import { computeRoute, type Route } from "./route.js";
+import { createHerdrBlockedController } from "./herdr.js";
 import {
   AskUserParamsSchema,
   AskUserWithdrawParamsSchema,
@@ -217,6 +218,31 @@ function commandNotifyText(outcome: AcceptOutcome, decision: DecisionProjection 
   }
 }
 
+/** Сообщение доставки ответа без активного `execute()` (решение 28). */
+function deliverAnswerMessage(
+  pi: ExtensionAPI,
+  question: QuestionRecord,
+  resolution: Resolution,
+): void {
+  pi.sendMessage(
+    {
+      customType: "ask_user.answer",
+      content: `Принятый ответ: ${answerLabel(resolution)}`,
+      display: true,
+      details: {
+        question_id: question.question_id,
+        idempotency_key: question.idempotency_key,
+        workspace: question.workspace,
+        task: question.task,
+        resolution_id: resolution.resolution_id,
+        answer: resolution.answer,
+        source: resolution.source,
+      },
+    },
+    { triggerTurn: true },
+  );
+}
+
 /** Вычисляет маршрут из доверенного окружения и контекста. */
 function routeFromContext(ctx: ExtensionContext): Route {
   return computeRoute(process.env as Record<string, string | undefined>, {
@@ -235,6 +261,8 @@ function routeFromContext(ctx: ExtensionContext): Route {
  * `flock` и пакетный `waiting_user`.
  */
 export default function registerAskUserExtension(pi: ExtensionAPI): void {
+  const herdr = createHerdrBlockedController(pi, PACKAGE_DIR);
+
   const tool: ToolDefinition<typeof AskUserParamsSchema> = {
     name: "ask_user",
     label: "Спросить пользователя",
@@ -336,6 +364,8 @@ export default function registerAskUserExtension(pi: ExtensionAPI): void {
       }
 
       // Слот занят; владелец claim публикует запись вопроса (решение 15).
+      // Herdr blocked публикуется при создании ожидающего вопроса (H-01-1).
+      herdr.onQuestionCreated(route, questionId, fullText);
       try {
         pi.appendEntry("ask_user.question", questionEntryData(route, record));
       } catch (error) {
@@ -414,6 +444,8 @@ export default function registerAskUserExtension(pi: ExtensionAPI): void {
       if (outcome.kind === "answered") {
         pi.appendEntry("ask_user.withdrawn", withdrawnEntryData(route, outcome.question, outcome.resolution));
       }
+      // Отзыв разрешает вопрос: в tui снятие blocked по H-04 (без активного execute — отложено).
+      herdr.onQuestionResolved(questionId, route.mode, false, () => {});
       const status: ResultStatus = outcome.kind === "already_answered" ? "already_answered" : "withdrawn";
       return buildToolResult({ status, route, question: outcome.question, resolution: outcome.resolution });
     },
@@ -484,6 +516,16 @@ export default function registerAskUserExtension(pi: ExtensionAPI): void {
         } else {
           pi.appendEntry("ask_user.withdrawn", withdrawnEntryData(route, outcome.question, outcome.resolution));
         }
+      }
+
+      // Ответ/отзыв разрешают вопрос: в tui снятие blocked по H-04. Без активного
+      // `execute()` ответ доставляется одним `pi.sendMessage(..., {triggerTurn:true})`.
+      if (outcome.kind !== "error") {
+        const deliver =
+          outcome.kind === "answered" && outcome.resolution.kind === "answer"
+            ? () => deliverAnswerMessage(pi, outcome.question, outcome.resolution)
+            : () => {};
+        herdr.onQuestionResolved(parsed.questionId, route.mode, false, deliver);
       }
 
       ctx.ui.notify(commandNotifyText(outcome, decision), outcome.kind === "error" ? "error" : "info");
