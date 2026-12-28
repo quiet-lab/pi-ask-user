@@ -8,9 +8,12 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { test } from "node:test";
 import {
+  attachChecks,
   buildScenarioMap,
+  collectTestNames,
   readSpec,
   summarize,
+  validateChecks,
   validateMap,
 } from "../drivers/scenario-map.mjs";
 import { ROOT } from "../drivers/paths.mjs";
@@ -59,4 +62,10 @@ test("сценарии живой приёмки помечены и исклю�
     "I-06-1",
     "I-06-2",
   ]);
+});
+
+test("каждый неживой сценарий имеет реальную проверку (тест/имя)", () => {
+  const map = attachChecks(buildScenarioMap(readSpec(ROOT)));
+  const errors = validateChecks(map, collectTestNames(ROOT));
+  assert.deepEqual(errors, [], errors.join("; "));
 });

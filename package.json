@@ -17,7 +17,7 @@
     "test": "npm run test:package && npm run test:harness",
     "test:package": "node --test tests/package.test.mjs",
     "test:harness": "node --test tests/harness/fake/",
-    "test:coverage": "node --enable-source-maps --experimental-test-coverage --test tests/package.test.mjs",
+    "test:coverage": "node --enable-source-maps --experimental-test-coverage --test-coverage-exclude='tests/**' --test-coverage-exclude='node_modules/**' --test tests/package.test.mjs tests/harness/fake/",
     "test:scenarios": "node tests/harness/drivers/scenario-map.mjs",
     "prepare": "npm run build"
   },

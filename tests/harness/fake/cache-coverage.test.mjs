@@ -66,13 +66,13 @@ test("шаг перезапускается при изменённых вход
   assert.equal(runs, 2);
 });
 
-test("покрытие собирается по src/ и не учитывает dist/ отдельно", () => {
+test("покрытие собирается по src/ без двойного учёта dist/ и тестов", { skip: process.env.PI_COVERAGE_CHILD === "1" }, () => {
   const { ok, status, stderr, report } = runCoverage({
     cwd: ROOT,
-    testPatterns: ["tests/package.test.mjs"],
   });
   assert.equal(ok, true, `покрытие не прошло (status=${status}): ${stderr}`);
   const check = assertNoDoubleCounting(report);
   assert.equal(check.ok, true, JSON.stringify(report.files));
   assert.ok(check.srcFiles.includes("index.ts"), `ожидался src/index.ts: ${JSON.stringify(check.srcFiles)}`);
+  assert.ok(report.totals && report.totals.line > 0, `ожидались числовые итоги покрытия: ${JSON.stringify(report.totals)}`);
 });

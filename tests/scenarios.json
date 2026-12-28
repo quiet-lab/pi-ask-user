@@ -477,6 +477,12 @@
       "live": false,
       "interfaces": [
         "tool"
+      ],
+      "checks": [
+        {
+          "file": "core.test.mjs",
+          "test": "Q-01-1"
+        }
       ]
     },
     {
@@ -486,6 +492,12 @@
       "live": false,
       "interfaces": [
         "tool"
+      ],
+      "checks": [
+        {
+          "file": "core.test.mjs",
+          "test": "Q-01-2"
+        }
       ]
     },
     {
@@ -495,6 +507,12 @@
       "live": false,
       "interfaces": [
         "tool"
+      ],
+      "checks": [
+        {
+          "file": "core.test.mjs",
+          "test": "Q-01-3"
+        }
       ]
     },
     {
@@ -504,6 +522,12 @@
       "live": false,
       "interfaces": [
         "tool"
+      ],
+      "checks": [
+        {
+          "file": "core.test.mjs",
+          "test": "Q-01-4"
+        }
       ]
     },
     {
@@ -513,6 +537,12 @@
       "live": false,
       "interfaces": [
         "tool"
+      ],
+      "checks": [
+        {
+          "file": "core.test.mjs",
+          "test": "Q-01-5"
+        }
       ]
     },
     {
@@ -522,6 +552,12 @@
       "live": false,
       "interfaces": [
         "tool"
+      ],
+      "checks": [
+        {
+          "file": "core.test.mjs",
+          "test": "Q-02-1"
+        }
       ]
     },
     {
@@ -532,6 +568,12 @@
       "interfaces": [
         "tool",
         "cli"
+      ],
+      "checks": [
+        {
+          "file": "core.test.mjs",
+          "test": "R-01-1"
+        }
       ]
     },
     {
@@ -542,6 +584,12 @@
       "interfaces": [
         "tool",
         "cli"
+      ],
+      "checks": [
+        {
+          "file": "core.test.mjs",
+          "test": "R-01-2"
+        }
       ]
     },
     {
@@ -553,6 +601,12 @@
         "tool",
         "cli",
         "files"
+      ],
+      "checks": [
+        {
+          "file": "core.test.mjs",
+          "test": "R-02-1"
+        }
       ]
     },
     {
@@ -564,6 +618,12 @@
         "tool",
         "cli",
         "files"
+      ],
+      "checks": [
+        {
+          "file": "core.test.mjs",
+          "test": "R-02-2"
+        }
       ]
     },
     {
@@ -575,6 +635,12 @@
         "tool",
         "cli",
         "files"
+      ],
+      "checks": [
+        {
+          "file": "core.test.mjs",
+          "test": "R-02-3"
+        }
       ]
     },
     {
@@ -586,6 +652,12 @@
         "tool",
         "cli",
         "files"
+      ],
+      "checks": [
+        {
+          "file": "core.test.mjs",
+          "test": "R-03-1"
+        }
       ]
     },
     {
@@ -597,6 +669,12 @@
         "tool",
         "cli",
         "files"
+      ],
+      "checks": [
+        {
+          "file": "core.test.mjs",
+          "test": "R-03-2"
+        }
       ]
     },
     {
@@ -608,6 +686,12 @@
         "tool",
         "cli",
         "files"
+      ],
+      "checks": [
+        {
+          "file": "core.test.mjs",
+          "test": "R-03-3"
+        }
       ]
     },
     {
@@ -619,6 +703,12 @@
         "tool",
         "cli",
         "files"
+      ],
+      "checks": [
+        {
+          "file": "core.test.mjs",
+          "test": "R-03-4"
+        }
       ]
     },
     {
@@ -630,6 +720,12 @@
         "tool",
         "cli",
         "files"
+      ],
+      "checks": [
+        {
+          "file": "core.test.mjs",
+          "test": "R-03-5"
+        }
       ]
     },
     {
@@ -641,6 +737,12 @@
         "tool",
         "cli",
         "files"
+      ],
+      "checks": [
+        {
+          "file": "core.test.mjs",
+          "test": "R-04-1"
+        }
       ]
     },
     {
@@ -652,6 +754,12 @@
         "tool",
         "cli",
         "files"
+      ],
+      "checks": [
+        {
+          "file": "core.test.mjs",
+          "test": "R-04-2"
+        }
       ]
     },
     {
@@ -663,6 +771,12 @@
         "cli",
         "parallel",
         "files"
+      ],
+      "checks": [
+        {
+          "file": "core.test.mjs",
+          "test": "R-05-1"
+        }
       ]
     },
     {
@@ -674,6 +788,12 @@
         "cli",
         "parallel",
         "files"
+      ],
+      "checks": [
+        {
+          "file": "core.test.mjs",
+          "test": "R-05-2"
+        }
       ]
     },
     {
@@ -685,6 +805,12 @@
         "cli",
         "parallel",
         "files"
+      ],
+      "checks": [
+        {
+          "file": "core.test.mjs",
+          "test": "R-05-3"
+        }
       ]
     },
     {
@@ -696,6 +822,12 @@
         "cli",
         "parallel",
         "files"
+      ],
+      "checks": [
+        {
+          "file": "core.test.mjs",
+          "test": "R-05-4"
+        }
       ]
     },
     {
@@ -707,6 +839,12 @@
         "cli",
         "parallel",
         "files"
+      ],
+      "checks": [
+        {
+          "file": "core.test.mjs",
+          "test": "R-05-5"
+        }
       ]
     },
     {
@@ -719,6 +857,16 @@
         "cli",
         "tui",
         "files"
+      ],
+      "checks": [
+        {
+          "file": "core.test.mjs",
+          "test": "R-04-1"
+        },
+        {
+          "file": "herdr-pkg.test.mjs",
+          "test": "H-03"
+        }
       ]
     },
     {
@@ -731,6 +879,12 @@
         "cli",
         "tui",
         "files"
+      ],
+      "checks": [
+        {
+          "file": "core.test.mjs",
+          "test": "R-06-2"
+        }
       ]
     },
     {
@@ -741,6 +895,12 @@
       "interfaces": [
         "tool",
         "session"
+      ],
+      "checks": [
+        {
+          "file": "modes.test.mjs",
+          "test": "M-03-3"
+        }
       ]
     },
     {
@@ -751,6 +911,12 @@
       "interfaces": [
         "tool",
         "session"
+      ],
+      "checks": [
+        {
+          "file": "core.test.mjs",
+          "test": "M-06-1"
+        }
       ]
     },
     {
@@ -763,6 +929,12 @@
         "tui",
         "cli",
         "files"
+      ],
+      "checks": [
+        {
+          "file": "modes.test.mjs",
+          "test": "рекомендация выбирается первой"
+        }
       ]
     },
     {
@@ -775,6 +947,16 @@
         "tui",
         "cli",
         "files"
+      ],
+      "checks": [
+        {
+          "file": "answer.test.mjs",
+          "test": "ответ командой в task-owned"
+        },
+        {
+          "file": "herdr-pkg.test.mjs",
+          "test": "ответ командой снимает blocked"
+        }
       ]
     },
     {
@@ -787,6 +969,12 @@
         "tui",
         "cli",
         "files"
+      ],
+      "checks": [
+        {
+          "file": "answer.test.mjs",
+          "test": "A-01-3"
+        }
       ]
     },
     {
@@ -799,6 +987,12 @@
         "tui",
         "cli",
         "files"
+      ],
+      "checks": [
+        {
+          "file": "answer.test.mjs",
+          "test": "A-01-4"
+        }
       ]
     },
     {
@@ -811,6 +1005,12 @@
         "tui",
         "cli",
         "files"
+      ],
+      "checks": [
+        {
+          "file": "answer.test.mjs",
+          "test": "A-01-5"
+        }
       ]
     },
     {
@@ -823,6 +1023,12 @@
         "tui",
         "cli",
         "files"
+      ],
+      "checks": [
+        {
+          "file": "answer.test.mjs",
+          "test": "A-01-6"
+        }
       ]
     },
     {
@@ -833,6 +1039,12 @@
       "interfaces": [
         "session",
         "tool"
+      ],
+      "checks": [
+        {
+          "file": "recovery.test.mjs",
+          "test": "A-02"
+        }
       ]
     },
     {
@@ -844,6 +1056,12 @@
         "tool",
         "cli",
         "files"
+      ],
+      "checks": [
+        {
+          "file": "answer.test.mjs",
+          "test": "A-03-1"
+        }
       ]
     },
     {
@@ -855,6 +1073,12 @@
         "tool",
         "cli",
         "files"
+      ],
+      "checks": [
+        {
+          "file": "answer.test.mjs",
+          "test": "A-03-2"
+        }
       ]
     },
     {
@@ -866,6 +1090,12 @@
         "tool",
         "cli",
         "files"
+      ],
+      "checks": [
+        {
+          "file": "answer.test.mjs",
+          "test": "A-03-3"
+        }
       ]
     },
     {
@@ -877,6 +1107,12 @@
         "cli",
         "files",
         "herdr"
+      ],
+      "checks": [
+        {
+          "file": "answer.test.mjs",
+          "test": "A-04-1"
+        }
       ]
     },
     {
@@ -888,6 +1124,12 @@
         "cli",
         "files",
         "herdr"
+      ],
+      "checks": [
+        {
+          "file": "answer.test.mjs",
+          "test": "A-04-2"
+        }
       ]
     },
     {
@@ -899,6 +1141,12 @@
         "cli",
         "files",
         "herdr"
+      ],
+      "checks": [
+        {
+          "file": "answer.test.mjs",
+          "test": "A-04 / I-02"
+        }
       ]
     },
     {
@@ -909,6 +1157,12 @@
       "interfaces": [
         "tool",
         "cli"
+      ],
+      "checks": [
+        {
+          "file": "core.test.mjs",
+          "test": "A-05-1"
+        }
       ]
     },
     {
@@ -920,6 +1174,12 @@
         "tool",
         "cli",
         "files"
+      ],
+      "checks": [
+        {
+          "file": "answer.test.mjs",
+          "test": "A-06-1"
+        }
       ]
     },
     {
@@ -931,6 +1191,12 @@
         "tool",
         "cli",
         "files"
+      ],
+      "checks": [
+        {
+          "file": "answer.test.mjs",
+          "test": "A-06-2"
+        }
       ]
     },
     {
@@ -942,6 +1208,12 @@
         "tool",
         "cli",
         "files"
+      ],
+      "checks": [
+        {
+          "file": "answer.test.mjs",
+          "test": "A-06-3"
+        }
       ]
     },
     {
@@ -953,6 +1225,12 @@
         "tool",
         "cli",
         "files"
+      ],
+      "checks": [
+        {
+          "file": "answer.test.mjs",
+          "test": "A-06-4"
+        }
       ]
     },
     {
@@ -964,6 +1242,12 @@
         "tool",
         "cli",
         "files"
+      ],
+      "checks": [
+        {
+          "file": "answer.test.mjs",
+          "test": "A-06-5"
+        }
       ]
     },
     {
@@ -976,6 +1260,12 @@
         "tui",
         "cli",
         "files"
+      ],
+      "checks": [
+        {
+          "file": "answer.test.mjs",
+          "test": "A-07-1"
+        }
       ]
     },
     {
@@ -988,6 +1278,12 @@
         "tui",
         "cli",
         "files"
+      ],
+      "checks": [
+        {
+          "file": "answer.test.mjs",
+          "test": "A-07-2"
+        }
       ]
     },
     {
@@ -1000,6 +1296,12 @@
         "tui",
         "cli",
         "files"
+      ],
+      "checks": [
+        {
+          "file": "answer.test.mjs",
+          "test": "A-07-3"
+        }
       ]
     },
     {
@@ -1012,6 +1314,12 @@
         "tui",
         "cli",
         "files"
+      ],
+      "checks": [
+        {
+          "file": "answer.test.mjs",
+          "test": "A-07-4"
+        }
       ]
     },
     {
@@ -1024,6 +1332,12 @@
         "tui",
         "cli",
         "files"
+      ],
+      "checks": [
+        {
+          "file": "answer.test.mjs",
+          "test": "A-07-5"
+        }
       ]
     },
     {
@@ -1035,6 +1349,12 @@
         "tool",
         "cli",
         "files"
+      ],
+      "checks": [
+        {
+          "file": "answer.test.mjs",
+          "test": "A-08-1"
+        }
       ]
     },
     {
@@ -1044,6 +1364,12 @@
       "live": false,
       "interfaces": [
         "tui"
+      ],
+      "checks": [
+        {
+          "file": "modes.test.mjs",
+          "test": "прокрутка длинного контекста"
+        }
       ]
     },
     {
@@ -1053,6 +1379,12 @@
       "live": false,
       "interfaces": [
         "tui"
+      ],
+      "checks": [
+        {
+          "file": "modes.test.mjs",
+          "test": "рендер помещается в видимую ширину"
+        }
       ]
     },
     {
@@ -1062,6 +1394,16 @@
       "live": false,
       "interfaces": [
         "tui"
+      ],
+      "checks": [
+        {
+          "file": "modes.test.mjs",
+          "test": "рекомендация выбирается первой"
+        },
+        {
+          "file": "modes.test.mjs",
+          "test": "клавиши выбора"
+        }
       ]
     },
     {
@@ -1071,6 +1413,12 @@
       "live": false,
       "interfaces": [
         "tui"
+      ],
+      "checks": [
+        {
+          "file": "modes.test.mjs",
+          "test": "непустой — принимается"
+        }
       ]
     },
     {
@@ -1080,6 +1428,12 @@
       "live": false,
       "interfaces": [
         "tui"
+      ],
+      "checks": [
+        {
+          "file": "modes.test.mjs",
+          "test": "пустой свободный ответ"
+        }
       ]
     },
     {
@@ -1090,6 +1444,12 @@
       "interfaces": [
         "tui",
         "tool"
+      ],
+      "checks": [
+        {
+          "file": "modes.test.mjs",
+          "test": "M-02-1"
+        }
       ]
     },
     {
@@ -1100,6 +1460,12 @@
       "interfaces": [
         "tui",
         "tool"
+      ],
+      "checks": [
+        {
+          "file": "modes.test.mjs",
+          "test": "M-02-2"
+        }
       ]
     },
     {
@@ -1110,6 +1476,12 @@
       "interfaces": [
         "tui",
         "tool"
+      ],
+      "checks": [
+        {
+          "file": "modes.test.mjs",
+          "test": "M-02-3"
+        }
       ]
     },
     {
@@ -1120,6 +1492,12 @@
       "interfaces": [
         "tui",
         "session"
+      ],
+      "checks": [
+        {
+          "file": "modes.test.mjs",
+          "test": "M-03-1"
+        }
       ]
     },
     {
@@ -1130,6 +1508,16 @@
       "interfaces": [
         "tui",
         "session"
+      ],
+      "checks": [
+        {
+          "file": "modes.test.mjs",
+          "test": "M-03-1"
+        },
+        {
+          "file": "recovery.test.mjs",
+          "test": "S-01-3"
+        }
       ]
     },
     {
@@ -1140,6 +1528,12 @@
       "interfaces": [
         "tui",
         "session"
+      ],
+      "checks": [
+        {
+          "file": "modes.test.mjs",
+          "test": "M-03-3"
+        }
       ]
     },
     {
@@ -1150,6 +1544,12 @@
       "interfaces": [
         "rpc",
         "tool"
+      ],
+      "checks": [
+        {
+          "file": "modes.test.mjs",
+          "test": "M-04 (rpc)"
+        }
       ]
     },
     {
@@ -1160,6 +1560,12 @@
       "interfaces": [
         "rpc",
         "tool"
+      ],
+      "checks": [
+        {
+          "file": "modes.test.mjs",
+          "test": "свободный ответ через select+input"
+        }
       ]
     },
     {
@@ -1170,6 +1576,12 @@
       "interfaces": [
         "rpc",
         "tool"
+      ],
+      "checks": [
+        {
+          "file": "modes.test.mjs",
+          "test": "M-04-4 (rpc)"
+        }
       ]
     },
     {
@@ -1180,6 +1592,12 @@
       "interfaces": [
         "rpc",
         "tool"
+      ],
+      "checks": [
+        {
+          "file": "herdr-pkg.test.mjs",
+          "test": "H-01-5"
+        }
       ]
     },
     {
@@ -1190,6 +1608,12 @@
       "interfaces": [
         "rpc",
         "tool"
+      ],
+      "checks": [
+        {
+          "file": "modes.test.mjs",
+          "test": "M-05-1"
+        }
       ]
     },
     {
@@ -1199,6 +1623,12 @@
       "live": false,
       "interfaces": [
         "tool"
+      ],
+      "checks": [
+        {
+          "file": "core.test.mjs",
+          "test": "M-06-1"
+        }
       ]
     },
     {
@@ -1208,6 +1638,12 @@
       "live": false,
       "interfaces": [
         "tool"
+      ],
+      "checks": [
+        {
+          "file": "core.test.mjs",
+          "test": "M-06-2"
+        }
       ]
     },
     {
@@ -1217,6 +1653,12 @@
       "live": false,
       "interfaces": [
         "tool"
+      ],
+      "checks": [
+        {
+          "file": "core.test.mjs",
+          "test": "M-06-3"
+        }
       ]
     },
     {
@@ -1226,6 +1668,12 @@
       "live": false,
       "interfaces": [
         "tool"
+      ],
+      "checks": [
+        {
+          "file": "core.test.mjs",
+          "test": "M-07-1"
+        }
       ]
     },
     {
@@ -1237,6 +1685,12 @@
         "session",
         "tool",
         "files"
+      ],
+      "checks": [
+        {
+          "file": "recovery.test.mjs",
+          "test": "S-01-1"
+        }
       ]
     },
     {
@@ -1248,6 +1702,12 @@
         "session",
         "tool",
         "files"
+      ],
+      "checks": [
+        {
+          "file": "recovery.test.mjs",
+          "test": "S-01-2"
+        }
       ]
     },
     {
@@ -1259,6 +1719,12 @@
         "session",
         "tool",
         "files"
+      ],
+      "checks": [
+        {
+          "file": "recovery.test.mjs",
+          "test": "S-01-3"
+        }
       ]
     },
     {
@@ -1270,6 +1736,12 @@
         "session",
         "tool",
         "files"
+      ],
+      "checks": [
+        {
+          "file": "recovery.test.mjs",
+          "test": "S-01-4"
+        }
       ]
     },
     {
@@ -1281,6 +1753,12 @@
         "session",
         "tool",
         "files"
+      ],
+      "checks": [
+        {
+          "file": "recovery.test.mjs",
+          "test": "S-01-5"
+        }
       ]
     },
     {
@@ -1292,6 +1770,16 @@
         "session",
         "tool",
         "tui"
+      ],
+      "checks": [
+        {
+          "file": "recovery.test.mjs",
+          "test": "S-03-1"
+        },
+        {
+          "file": "herdr-pkg.test.mjs",
+          "test": "H-01-6"
+        }
       ]
     },
     {
@@ -1303,6 +1791,12 @@
         "session",
         "tool",
         "tui"
+      ],
+      "checks": [
+        {
+          "file": "recovery.test.mjs",
+          "test": "S-02-2"
+        }
       ]
     },
     {
@@ -1314,6 +1808,12 @@
         "session",
         "tool",
         "tui"
+      ],
+      "checks": [
+        {
+          "file": "recovery.test.mjs",
+          "test": "S-02-3"
+        }
       ]
     },
     {
@@ -1325,6 +1825,12 @@
         "session",
         "tool",
         "tui"
+      ],
+      "checks": [
+        {
+          "file": "core.test.mjs",
+          "test": "R-02-2"
+        }
       ]
     },
     {
@@ -1336,6 +1842,12 @@
         "session",
         "herdr",
         "tui"
+      ],
+      "checks": [
+        {
+          "file": "recovery.test.mjs",
+          "test": "S-03-1"
+        }
       ]
     },
     {
@@ -1347,6 +1859,12 @@
         "session",
         "herdr",
         "tui"
+      ],
+      "checks": [
+        {
+          "file": "recovery.test.mjs",
+          "test": "S-03-2"
+        }
       ]
     },
     {
@@ -1358,6 +1876,16 @@
         "session",
         "herdr",
         "tui"
+      ],
+      "checks": [
+        {
+          "file": "recovery.test.mjs",
+          "test": "S-03-3"
+        },
+        {
+          "file": "herdr-pkg.test.mjs",
+          "test": "S-03-3"
+        }
       ]
     },
     {
@@ -1369,6 +1897,12 @@
         "session",
         "tui",
         "herdr"
+      ],
+      "checks": [
+        {
+          "file": "recovery.test.mjs",
+          "test": "S-04-1"
+        }
       ]
     },
     {
@@ -1379,6 +1913,12 @@
       "interfaces": [
         "session",
         "tool"
+      ],
+      "checks": [
+        {
+          "file": "recovery.test.mjs",
+          "test": "S-05-1"
+        }
       ]
     },
     {
@@ -1389,6 +1929,12 @@
       "interfaces": [
         "session",
         "tool"
+      ],
+      "checks": [
+        {
+          "file": "recovery.test.mjs",
+          "test": "S-05-2"
+        }
       ]
     },
     {
@@ -1399,6 +1945,12 @@
       "interfaces": [
         "session",
         "tool"
+      ],
+      "checks": [
+        {
+          "file": "recovery.test.mjs",
+          "test": "S-06-1"
+        }
       ]
     },
     {
@@ -1408,6 +1960,12 @@
       "live": false,
       "interfaces": [
         "session"
+      ],
+      "checks": [
+        {
+          "file": "recovery.test.mjs",
+          "test": "S-07-1"
+        }
       ]
     },
     {
@@ -1417,6 +1975,12 @@
       "live": false,
       "interfaces": [
         "session"
+      ],
+      "checks": [
+        {
+          "file": "session-herdr.test.mjs",
+          "test": "context-хука возвращает"
+        }
       ]
     },
     {
@@ -1427,6 +1991,12 @@
       "interfaces": [
         "session",
         "files"
+      ],
+      "checks": [
+        {
+          "file": "recovery.test.mjs",
+          "test": "S-08-1"
+        }
       ]
     },
     {
@@ -1437,6 +2007,12 @@
       "interfaces": [
         "session",
         "files"
+      ],
+      "checks": [
+        {
+          "file": "recovery.test.mjs",
+          "test": "S-08-2"
+        }
       ]
     },
     {
@@ -1447,6 +2023,12 @@
       "interfaces": [
         "session",
         "files"
+      ],
+      "checks": [
+        {
+          "file": "recovery.test.mjs",
+          "test": "S-08-3"
+        }
       ]
     },
     {
@@ -1456,6 +2038,12 @@
       "live": false,
       "interfaces": [
         "session"
+      ],
+      "checks": [
+        {
+          "file": "recovery.test.mjs",
+          "test": "S-09-1"
+        }
       ]
     },
     {
@@ -1465,6 +2053,12 @@
       "live": false,
       "interfaces": [
         "session"
+      ],
+      "checks": [
+        {
+          "file": "recovery.test.mjs",
+          "test": "S-09-2"
+        }
       ]
     },
     {
@@ -1475,6 +2069,12 @@
       "interfaces": [
         "session",
         "files"
+      ],
+      "checks": [
+        {
+          "file": "recovery.test.mjs",
+          "test": "S-10-1"
+        }
       ]
     },
     {
@@ -1485,6 +2085,12 @@
       "interfaces": [
         "session",
         "files"
+      ],
+      "checks": [
+        {
+          "file": "recovery.test.mjs",
+          "test": "S-10-2"
+        }
       ]
     },
     {
@@ -1495,6 +2101,12 @@
       "interfaces": [
         "session",
         "files"
+      ],
+      "checks": [
+        {
+          "file": "recovery.test.mjs",
+          "test": "S-10-3"
+        }
       ]
     },
     {
@@ -1505,6 +2117,12 @@
       "interfaces": [
         "session",
         "files"
+      ],
+      "checks": [
+        {
+          "file": "recovery.test.mjs",
+          "test": "S-11-1"
+        }
       ]
     },
     {
@@ -1515,6 +2133,12 @@
       "interfaces": [
         "session",
         "files"
+      ],
+      "checks": [
+        {
+          "file": "recovery.test.mjs",
+          "test": "S-11-2"
+        }
       ]
     },
     {
@@ -1526,6 +2150,12 @@
         "herdr",
         "tool",
         "tui"
+      ],
+      "checks": [
+        {
+          "file": "herdr-pkg.test.mjs",
+          "test": "H-01-1"
+        }
       ]
     },
     {
@@ -1537,6 +2167,12 @@
         "herdr",
         "tool",
         "tui"
+      ],
+      "checks": [
+        {
+          "file": "herdr-pkg.test.mjs",
+          "test": "H-01-2"
+        }
       ]
     },
     {
@@ -1548,6 +2184,12 @@
         "herdr",
         "tool",
         "tui"
+      ],
+      "checks": [
+        {
+          "file": "herdr-pkg.test.mjs",
+          "test": "H-01-3"
+        }
       ]
     },
     {
@@ -1559,6 +2201,12 @@
         "herdr",
         "tool",
         "tui"
+      ],
+      "checks": [
+        {
+          "file": "herdr-pkg.test.mjs",
+          "test": "H-01-4"
+        }
       ]
     },
     {
@@ -1570,6 +2218,12 @@
         "herdr",
         "tool",
         "tui"
+      ],
+      "checks": [
+        {
+          "file": "herdr-pkg.test.mjs",
+          "test": "H-01-5"
+        }
       ]
     },
     {
@@ -1581,6 +2235,12 @@
         "herdr",
         "tool",
         "tui"
+      ],
+      "checks": [
+        {
+          "file": "herdr-pkg.test.mjs",
+          "test": "H-01-6"
+        }
       ]
     },
     {
@@ -1591,6 +2251,12 @@
       "interfaces": [
         "herdr",
         "tool"
+      ],
+      "checks": [
+        {
+          "file": "herdr-pkg.test.mjs",
+          "test": "H-02-1"
+        }
       ]
     },
     {
@@ -1602,6 +2268,12 @@
         "herdr",
         "tool",
         "session"
+      ],
+      "checks": [
+        {
+          "file": "herdr-pkg.test.mjs",
+          "test": "H-03"
+        }
       ]
     },
     {
@@ -1613,6 +2285,12 @@
         "herdr",
         "tool",
         "session"
+      ],
+      "checks": [
+        {
+          "file": "modes.test.mjs",
+          "test": "M-03-1"
+        }
       ]
     },
     {
@@ -1623,6 +2301,12 @@
       "interfaces": [
         "herdr",
         "session"
+      ],
+      "checks": [
+        {
+          "file": "herdr-pkg.test.mjs",
+          "test": "H-01-2 / H-04"
+        }
       ]
     },
     {
@@ -1633,6 +2317,12 @@
       "interfaces": [
         "herdr",
         "session"
+      ],
+      "checks": [
+        {
+          "file": "herdr-pkg.test.mjs",
+          "test": "H-01-4"
+        }
       ]
     },
     {
@@ -1643,6 +2333,12 @@
       "interfaces": [
         "herdr",
         "tool"
+      ],
+      "checks": [
+        {
+          "file": "herdr-pkg.test.mjs",
+          "test": "H-05-1"
+        }
       ]
     },
     {
@@ -1653,6 +2349,12 @@
       "interfaces": [
         "herdr",
         "tool"
+      ],
+      "checks": [
+        {
+          "file": "herdr-pkg.test.mjs",
+          "test": "H-05-2"
+        }
       ]
     },
     {
@@ -1662,6 +2364,18 @@
       "live": false,
       "interfaces": [
         "herdr"
+      ],
+      "checks": [
+        {
+          "repo": "duty-herdr",
+          "file": "src/app/actions.rs",
+          "test": "pi_blocked_message_change_replaces_toast_with_full_message"
+        },
+        {
+          "repo": "duty-herdr",
+          "file": "src/terminal/state.rs",
+          "test": "pi_blocked_message_change_is_a_new_message_only_event"
+        }
       ]
     },
     {
@@ -1671,6 +2385,13 @@
       "live": false,
       "interfaces": [
         "herdr"
+      ],
+      "checks": [
+        {
+          "repo": "duty-herdr",
+          "file": "src/app/actions.rs",
+          "test": "pi_blocked_repeated_message_does_not_replace_toast"
+        }
       ]
     },
     {
@@ -1680,6 +2401,13 @@
       "live": false,
       "interfaces": [
         "herdr"
+      ],
+      "checks": [
+        {
+          "repo": "duty-herdr",
+          "file": "src/terminal/state.rs",
+          "test": "non_pi_source_blocked_message_change_is_not_a_new_event"
+        }
       ]
     },
     {
@@ -1689,6 +2417,18 @@
       "live": false,
       "interfaces": [
         "herdr"
+      ],
+      "checks": [
+        {
+          "repo": "duty-herdr",
+          "file": "src/app/actions.rs",
+          "test": "pi_blocked_message_change_is_silent_but_first_block_requests_sound"
+        },
+        {
+          "repo": "duty-herdr",
+          "file": "src/server/headless/tests/mod.rs",
+          "test": "message_only_pi_transition_forwards_needs_attention_without_request_sound"
+        }
       ]
     },
     {
@@ -1698,6 +2438,18 @@
       "live": false,
       "interfaces": [
         "herdr"
+      ],
+      "checks": [
+        {
+          "repo": "duty-herdr",
+          "file": "src/app/actions.rs",
+          "test": "pi_blocked_message_change_is_silent_but_first_block_requests_sound"
+        },
+        {
+          "repo": "duty-herdr",
+          "file": "src/server/headless/tests/mod.rs",
+          "test": "first_pi_block_transition_forwards_request_sound"
+        }
       ]
     },
     {
@@ -1707,6 +2459,17 @@
       "live": false,
       "interfaces": [
         "herdr"
+      ],
+      "checks": [
+        {
+          "file": "herdr-pkg.test.mjs",
+          "test": "H-05-2 / H-08"
+        },
+        {
+          "repo": "duty-herdr",
+          "file": "src/client/shell/notifications.rs",
+          "test": "multiline_notification_body_grows_with_content_and_preserves_lines"
+        }
       ]
     },
     {
@@ -1716,6 +2479,17 @@
       "live": false,
       "interfaces": [
         "herdr"
+      ],
+      "checks": [
+        {
+          "file": "herdr-pkg.test.mjs",
+          "test": "H-05-2 / H-08"
+        },
+        {
+          "repo": "duty-herdr",
+          "file": "src/client/shell/notifications.rs",
+          "test": "notification_body_overflow_shows_explicit_marker_within_area"
+        }
       ]
     },
     {
@@ -1725,6 +2499,13 @@
       "live": false,
       "interfaces": [
         "herdr"
+      ],
+      "checks": [
+        {
+          "repo": "duty-herdr",
+          "file": "src/app/actions.rs",
+          "test": "activate_pane_in_focused_workspace_moves_focus_like_pane_focus"
+        }
       ]
     },
     {
@@ -1734,6 +2515,13 @@
       "live": false,
       "interfaces": [
         "herdr"
+      ],
+      "checks": [
+        {
+          "repo": "duty-herdr",
+          "file": "src/app/actions.rs",
+          "test": "pi_blocked_message_change_replaces_toast_with_full_message"
+        }
       ]
     },
     {
@@ -1743,6 +2531,13 @@
       "live": false,
       "interfaces": [
         "herdr"
+      ],
+      "checks": [
+        {
+          "repo": "duty-herdr",
+          "file": "src/server/headless/tests/mod.rs",
+          "test": "notification_show_api_forwards_one_semantic_client_notification"
+        }
       ]
     },
     {
@@ -1752,6 +2547,13 @@
       "live": false,
       "interfaces": [
         "herdr"
+      ],
+      "checks": [
+        {
+          "repo": "duty-herdr",
+          "file": "src/server/headless/tests/mod.rs",
+          "test": "protocol wire fixtures"
+        }
       ]
     },
     {
@@ -1761,6 +2563,12 @@
       "live": false,
       "interfaces": [
         "herdr"
+      ],
+      "checks": [
+        {
+          "file": "herdr-pkg.test.mjs",
+          "test": "H-09-3"
+        }
       ]
     },
     {
@@ -1770,6 +2578,12 @@
       "live": false,
       "interfaces": [
         "manifest"
+      ],
+      "checks": [
+        {
+          "file": "package.test.mjs",
+          "test": "манифест объявляет полноценный пакет Pi"
+        }
       ]
     },
     {
@@ -1779,6 +2593,16 @@
       "live": false,
       "interfaces": [
         "manifest"
+      ],
+      "checks": [
+        {
+          "file": "package.test.mjs",
+          "test": "собранная точка входа является ESM-расширением"
+        },
+        {
+          "file": "package.test.mjs",
+          "test": "команды сборки, проверки типов и тестов объявлены"
+        }
       ]
     },
     {
@@ -1788,7 +2612,8 @@
       "live": true,
       "interfaces": [
         "live"
-      ]
+      ],
+      "checks": []
     },
     {
       "id": "I-03-2",
@@ -1797,7 +2622,8 @@
       "live": true,
       "interfaces": [
         "live"
-      ]
+      ],
+      "checks": []
     },
     {
       "id": "I-03-3",
@@ -1806,7 +2632,8 @@
       "live": true,
       "interfaces": [
         "live"
-      ]
+      ],
+      "checks": []
     },
     {
       "id": "I-03-4",
@@ -1815,7 +2642,8 @@
       "live": true,
       "interfaces": [
         "live"
-      ]
+      ],
+      "checks": []
     },
     {
       "id": "I-03-5",
@@ -1824,7 +2652,8 @@
       "live": true,
       "interfaces": [
         "live"
-      ]
+      ],
+      "checks": []
     },
     {
       "id": "I-04-1",
@@ -1833,6 +2662,16 @@
       "live": false,
       "interfaces": [
         "manifest"
+      ],
+      "checks": [
+        {
+          "file": "package.test.mjs",
+          "test": "README описывает установку"
+        },
+        {
+          "file": "loader-manifest-cli.test.mjs",
+          "test": "инструкция установки не предлагает собственный установщик"
+        }
       ]
     },
     {
@@ -1842,7 +2681,8 @@
       "live": true,
       "interfaces": [
         "live"
-      ]
+      ],
+      "checks": []
     },
     {
       "id": "I-05-2",
@@ -1851,6 +2691,12 @@
       "live": false,
       "interfaces": [
         "manifest"
+      ],
+      "checks": [
+        {
+          "file": "loader-manifest-cli.test.mjs",
+          "test": "проверки не изменяют settings.json"
+        }
       ]
     },
     {
@@ -1860,7 +2706,8 @@
       "live": true,
       "interfaces": [
         "live"
-      ]
+      ],
+      "checks": []
     },
     {
       "id": "I-06-2",
@@ -1869,7 +2716,8 @@
       "live": true,
       "interfaces": [
         "live"
-      ]
+      ],
+      "checks": []
     },
     {
       "id": "X-01-1",
@@ -1878,6 +2726,12 @@
       "live": false,
       "interfaces": [
         "tool"
+      ],
+      "checks": [
+        {
+          "file": "core.test.mjs",
+          "test": "X-01-1"
+        }
       ]
     },
     {
@@ -1887,6 +2741,12 @@
       "live": false,
       "interfaces": [
         "tool"
+      ],
+      "checks": [
+        {
+          "file": "core.test.mjs",
+          "test": "X-01-2"
+        }
       ]
     },
     {
@@ -1896,6 +2756,12 @@
       "live": false,
       "interfaces": [
         "tool"
+      ],
+      "checks": [
+        {
+          "file": "core.test.mjs",
+          "test": "R-03-4"
+        }
       ]
     },
     {
@@ -1905,6 +2771,12 @@
       "live": false,
       "interfaces": [
         "tool"
+      ],
+      "checks": [
+        {
+          "file": "core.test.mjs",
+          "test": "X-01-4"
+        }
       ]
     },
     {
@@ -1914,6 +2786,12 @@
       "live": false,
       "interfaces": [
         "tool"
+      ],
+      "checks": [
+        {
+          "file": "answer.test.mjs",
+          "test": "A-01-1 / A-06-1"
+        }
       ]
     },
     {
@@ -1923,6 +2801,12 @@
       "live": false,
       "interfaces": [
         "tool"
+      ],
+      "checks": [
+        {
+          "file": "core.test.mjs",
+          "test": "X-01-6"
+        }
       ]
     },
     {
@@ -1932,6 +2816,12 @@
       "live": false,
       "interfaces": [
         "tool"
+      ],
+      "checks": [
+        {
+          "file": "answer.test.mjs",
+          "test": "A-01-1 / A-06-1"
+        }
       ]
     },
     {
@@ -1941,6 +2831,12 @@
       "live": false,
       "interfaces": [
         "tool"
+      ],
+      "checks": [
+        {
+          "file": "core.test.mjs",
+          "test": "X-02-1"
+        }
       ]
     },
     {
@@ -1951,6 +2847,12 @@
       "interfaces": [
         "tool",
         "session"
+      ],
+      "checks": [
+        {
+          "file": "modes.test.mjs",
+          "test": "M-03-1"
+        }
       ]
     },
     {
@@ -1961,6 +2863,12 @@
       "interfaces": [
         "tool",
         "session"
+      ],
+      "checks": [
+        {
+          "file": "core.test.mjs",
+          "test": "X-03-2"
+        }
       ]
     },
     {
@@ -1971,6 +2879,12 @@
       "interfaces": [
         "tool",
         "session"
+      ],
+      "checks": [
+        {
+          "file": "recovery.test.mjs",
+          "test": "S-10-1"
+        }
       ]
     },
     {
@@ -1982,6 +2896,12 @@
         "tool",
         "session",
         "clock"
+      ],
+      "checks": [
+        {
+          "file": "modes.test.mjs",
+          "test": "X-04-1"
+        }
       ]
     },
     {
@@ -1993,6 +2913,12 @@
         "tool",
         "session",
         "clock"
+      ],
+      "checks": [
+        {
+          "file": "recovery.test.mjs",
+          "test": "X-04-2"
+        }
       ]
     },
     {
@@ -2010,6 +2936,11 @@
         "cli",
         "files",
         "clock"
+      ],
+      "checks": [
+        {
+          "file": "modes.test.mjs"
+        }
       ]
     },
     {
@@ -2027,6 +2958,11 @@
         "cli",
         "files",
         "clock"
+      ],
+      "checks": [
+        {
+          "file": "core.test.mjs"
+        }
       ]
     },
     {
@@ -2044,6 +2980,11 @@
         "cli",
         "files",
         "clock"
+      ],
+      "checks": [
+        {
+          "file": "answer.test.mjs"
+        }
       ]
     },
     {
@@ -2061,6 +3002,11 @@
         "cli",
         "files",
         "clock"
+      ],
+      "checks": [
+        {
+          "file": "recovery.test.mjs"
+        }
       ]
     },
     {
@@ -2078,6 +3024,11 @@
         "cli",
         "files",
         "clock"
+      ],
+      "checks": [
+        {
+          "file": "herdr-pkg.test.mjs"
+        }
       ]
     },
     {
@@ -2095,6 +3046,14 @@
         "cli",
         "files",
         "clock"
+      ],
+      "checks": [
+        {
+          "file": "loader-manifest-cli.test.mjs"
+        },
+        {
+          "file": "package.test.mjs"
+        }
       ]
     },
     {
@@ -2112,6 +3071,14 @@
         "cli",
         "files",
         "clock"
+      ],
+      "checks": [
+        {
+          "file": "scenarios.test.mjs"
+        },
+        {
+          "file": "cache-coverage.test.mjs"
+        }
       ]
     }
   ]

@@ -9,6 +9,20 @@
 
 import { spawnSync } from "node:child_process";
 
+/**
+ * Полный набор поведенческих прогонов для сбора покрытия: package-проверки
+ * манифеста и все фальшивые наборы (`tui`, `rpc`, `print`, `json`, восстановление,
+ * Herdr, CLI, файлы состояния). Покрытие объединяется по всем режимам в одном
+ * прогоне раннера и относится к `src/` через source maps.
+ */
+export const DEFAULT_COVERAGE_PATTERNS = ["tests/package.test.mjs", "tests/harness/fake/"];
+
+/**
+ * Исключения покрытия: тесты и зависимости не входят в отчёт; собранный `dist/`
+ * отображается на `src/` через source maps и отдельно не учитывается.
+ */
+export const COVERAGE_EXCLUDES = ["tests/**", "node_modules/**"];
+
 /** Разбирает текстовую таблицу покрытия Node.js в структуру. */
 export function parseCoverageTable(text) {
   const report = { files: [], totals: null };
@@ -61,14 +75,21 @@ export function runCoverage({ testPatterns, cwd } = {}) {
   // а не в stdout.
   const env = { ...process.env };
   delete env.NODE_TEST_CONTEXT;
+  // Помечаем дочерний прогон, чтобы тест сбора покрытия не запускал рекурсивно
+  // сам себя (он сам входит в `tests/harness/fake/`).
+  env.PI_COVERAGE_CHILD = "1";
+  const patterns = testPatterns ?? DEFAULT_COVERAGE_PATTERNS;
+  const args = [
+    "--enable-source-maps",
+    "--experimental-test-coverage",
+  ];
+  for (const exclude of COVERAGE_EXCLUDES) {
+    args.push(`--test-coverage-exclude=${exclude}`);
+  }
+  args.push("--test", ...patterns);
   const result = spawnSync(
     process.execPath,
-    [
-      "--enable-source-maps",
-      "--experimental-test-coverage",
-      "--test",
-      ...testPatterns,
-    ],
+    args,
     {
       cwd,
       env,
@@ -89,15 +110,17 @@ export function runCoverage({ testPatterns, cwd } = {}) {
 }
 
 /**
- * Проверяет, что отчёт покрытия относит собранный код к `src/` и не
- * учитывает `dist/` отдельно (нет двойного учёта).
+ * Проверяет, что отчёт покрытия относит собранный код к `src/`, не учитывает
+ * `dist/` отдельно (нет двойного учёта) и не включает служебные файлы тестов.
  */
 export function assertNoDoubleCounting(report) {
   const srcFiles = report.files.filter((f) => f.dir === "src");
   const distFiles = report.files.filter((f) => f.dir === "dist");
+  const testFiles = report.files.filter((f) => f.dir.startsWith("tests"));
   return {
-    ok: srcFiles.length > 0 && distFiles.length === 0,
+    ok: srcFiles.length > 0 && distFiles.length === 0 && testFiles.length === 0,
     srcFiles: srcFiles.map((f) => f.file),
     distFiles: distFiles.map((f) => f.file),
+    testFiles: testFiles.map((f) => `${f.dir}/${f.file}`),
   };
 }

@@ -26,6 +26,7 @@ import {
   assistantMessageWithToolCall,
   createSessionDouble,
 } from "../drivers/session.mjs";
+import { createTuiDouble, createTuiUiDouble } from "../drivers/tui.mjs";
 import { ROOT } from "../drivers/paths.mjs";
 
 const { defaultExport } = await loadBuiltExtension(ROOT);
@@ -364,6 +365,43 @@ test("A-02 / S-02-2 / S-02-3: ответ при активной ветви бе
 
     assert.equal(api.sentMessages.length, 1);
     assert.equal(customEntries(session, "ask_user.answer").length, 1);
+  });
+});
+
+test("S-02-1: восстановленный TUI-вопрос виден и доступен для ответа без активного execute", async () => {
+  const stateDir = tempDir();
+  const cwd = tempDir("cwd-");
+  const sessionFile = join(cwd, "session.jsonl");
+  const session = createSessionDouble({ cwd, sessionFile });
+
+  await withEnv({ PI_ASK_USER_STATE_DIR: stateDir, HERDR_WORKSPACE_ID: "w-s02-1" }, async () => {
+    const seed = newApi({ mode: "print", cwd, sessionManager: session });
+    defaultExport(seed);
+    await seed.invokeTool("ask_user", validParams());
+  });
+
+  await withEnv({ PI_ASK_USER_STATE_DIR: stateDir, HERDR_WORKSPACE_ID: "w-s02-1" }, async () => {
+    const env = createTuiDouble({ width: 80, height: 40 });
+    const ui = createTuiUiDouble(env);
+    const api = newApi({ mode: "tui", cwd, ui, sessionManager: session });
+    defaultExport(api);
+
+    await api.emit("session_start", { type: "session_start", reason: "reload" });
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.equal(env.overlays.length, 1, "вопрос снова показан в overlay после restart");
+
+    // Enter выбирает рекомендованный первый вариант и принимает ответ.
+    env.pressKey("\r");
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    assert.equal(api.sentMessages.length, 1, "ответ доставлен одним sendMessage");
+    assert.equal(api.sentMessages[0].options.triggerTurn, true);
+    assert.equal(api.sentMessages[0].message.customType, "ask_user.answer");
+    assert.equal(customEntries(session, "ask_user.answer").length, 1);
+    assert.ok(resolutionRecord(stateDir, "q-recovery"), "исход ответа создан");
   });
 });
 
