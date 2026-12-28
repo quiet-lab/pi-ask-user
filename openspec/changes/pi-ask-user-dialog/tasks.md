@@ -22,7 +22,7 @@
 
 - [x] GATE-1 Подготовить самодостаточную дельту `pi-ask-user-dialog` с новой
   capability `pi-ask-user`.
-- [ ] GATE-2 Выполнить `openspec validate pi-ask-user-dialog --strict`,
+- [x] GATE-2 Выполнить `openspec validate pi-ask-user-dialog --strict`,
   структурную проверку требований/сценариев и соответствия сценариев внешним
   интерфейсам проверки, закоммитить точное состояние и провести независимое
   ревью каждой моделью из `enabledModels` на точном коммите; после предметных
