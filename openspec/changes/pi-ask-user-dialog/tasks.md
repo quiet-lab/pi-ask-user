@@ -65,7 +65,7 @@
   `AGENTS.md`; если сборка нужна при npm/git-установке, предусмотреть
   стандартный `prepare`. Пакеты хоста Pi перечислить в `peerDependencies` с
   `*`, TypeScript и типы Node — в `devDependencies`. Не трогать release Pi,
-  `~/.pi/agent/settings.json` и монорепозиторий (`I-01-1`, `I-02-1`,
+  `~/.pi/agent/settings.json` и другие репозитории (`I-01-1`, `I-02-1`,
   `I-04-1`).
 - [ ] PKG-2 Настроить сборку и проверки пакета: `npm run build` кладёт
   собранные JS в `dist/`, `pi.extensions` и ответный CLI ссылаются на них,
@@ -115,7 +115,7 @@
   снятия (`R-02`, `R-04`…`R-07`, `A-08`).
 - [ ] CORE-4 Создать `docs/isolation.md` репозитория пакета с правилом изоляции,
   обоснованием, сроком удержания и условием устранения единственного замка
-  `claim.lock`; `docs/isolation.md` монорепозитория не изменять.
+  `claim.lock`; `docs/isolation.md` других репозиториев не изменять.
 - [ ] CORE-5 Зарегистрировать инструмент `ask_user` с
   `executionMode: "sequential"`, `outputSchema` по статусам (всегда `status`,
   `workspace`, `task`, `mode`; группа вопроса `question_id`,
