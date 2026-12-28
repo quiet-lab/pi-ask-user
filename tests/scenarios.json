@@ -1043,7 +1043,7 @@
       "checks": [
         {
           "file": "recovery.test.mjs",
-          "test": "A-02"
+          "test": "A-02-1"
         }
       ]
     },
@@ -1196,6 +1196,10 @@
         {
           "file": "answer.test.mjs",
           "test": "A-06-2"
+        },
+        {
+          "file": "answer.test.mjs",
+          "test": "повторный respond.js восстанавливает"
         }
       ]
     },
@@ -1580,7 +1584,7 @@
       "checks": [
         {
           "file": "modes.test.mjs",
-          "test": "M-04-4 (rpc)"
+          "test": "M-04-3"
         }
       ]
     },
@@ -1690,6 +1694,10 @@
         {
           "file": "recovery.test.mjs",
           "test": "S-01-1"
+        },
+        {
+          "file": "recovery.test.mjs",
+          "test": "чужой resolution через session_start"
         }
       ]
     },
@@ -1707,6 +1715,10 @@
         {
           "file": "recovery.test.mjs",
           "test": "S-01-2"
+        },
+        {
+          "file": "recovery.test.mjs",
+          "test": "ошибка watcher"
         }
       ]
     },
@@ -1779,6 +1791,10 @@
         {
           "file": "herdr-pkg.test.mjs",
           "test": "H-01-6"
+        },
+        {
+          "file": "recovery.test.mjs",
+          "test": "RPC-вопрос после restart доступен"
         }
       ]
     },
@@ -1795,7 +1811,7 @@
       "checks": [
         {
           "file": "recovery.test.mjs",
-          "test": "S-02-2"
+          "test": "session_tree скрывает и возвращает overlay"
         }
       ]
     },
@@ -1863,7 +1879,7 @@
       "checks": [
         {
           "file": "recovery.test.mjs",
-          "test": "S-03-2"
+          "test": "возобновление на ветви без вопроса не открывает overlay"
         }
       ]
     },
@@ -1917,7 +1933,7 @@
       "checks": [
         {
           "file": "recovery.test.mjs",
-          "test": "S-05-1"
+          "test": "/ask-user answer в rpc"
         }
       ]
     },
@@ -2240,6 +2256,10 @@
         {
           "file": "herdr-pkg.test.mjs",
           "test": "H-01-6"
+        },
+        {
+          "file": "herdr-pkg.test.mjs",
+          "test": "restore читает workspace из payload"
         }
       ]
     },
@@ -2256,6 +2276,10 @@
         {
           "file": "herdr-pkg.test.mjs",
           "test": "H-02-1"
+        },
+        {
+          "file": "herdr-pkg.test.mjs",
+          "test": "restore читает workspace из payload"
         }
       ]
     },
@@ -2776,6 +2800,10 @@
         {
           "file": "core.test.mjs",
           "test": "X-01-4"
+        },
+        {
+          "file": "modes.test.mjs",
+          "test": "синхронный throw ctx.ui.custom"
         }
       ]
     },

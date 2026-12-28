@@ -493,3 +493,55 @@ test("X-04-1 (tui): долгое ожидание не использует та
     }
   });
 });
+
+test("M-04-3: RPC-вопрос повторно открывается через /ask-user open после cancel", async () => {
+  const stateDir = tempDir();
+  await withEnv({ PI_ASK_USER_STATE_DIR: stateDir }, async () => {
+    const cwd = tempDir("cwd-");
+    const rpc = createRpcUiDouble();
+    const api = createExtensionApiDouble({ mode: "rpc", cwd, ui: rpc, sessionManager: createSessionDouble({ cwd }) });
+    defaultExport(api);
+
+    const invoke = api.invokeTool("ask_user", validParams());
+    await Promise.resolve();
+    rpc.cancel();
+    const { result } = await invoke;
+    assert.equal(result.structuredContent.status, "aborted");
+    assert.ok(existsSync(join(stateDir, "pending.json")), "вопрос остаётся ожидающим");
+
+    // Повторное открытие через штатный select.
+    const command = api.commands.get("ask-user");
+    const reopen = command.handler("open", createToolContextDouble(api));
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.equal(rpc.pendingCount(), 1, "select показан повторно");
+    assert.equal(rpc.requests[1].kind, "select");
+
+    rpc.respond("1. Сохранить в состоянии задачи — Переживёт перезапуск");
+    await reopen;
+    assert.equal(api.sentMessages.length, 1, "ответ без активного execute доставлен");
+    assert.equal(api.sentMessages[0].options.triggerTurn, true);
+    assert.equal(api.appendedEntries.filter((entry) => entry.customType === "ask_user.answer").length, 1);
+  });
+});
+
+test("M-03-3: синхронный throw ctx.ui.custom возвращает error с группой вопроса", async () => {
+  const stateDir = tempDir();
+  await withEnv({ PI_ASK_USER_STATE_DIR: stateDir }, async () => {
+    const cwd = tempDir("cwd-");
+    const env = createTuiDouble({ width: 80, height: 40 });
+    const ui = createTuiUiDouble(env);
+    ui.custom = () => {
+      throw new Error("sync UI failure");
+    };
+    const api = createExtensionApiDouble({ mode: "tui", cwd, ui, sessionManager: createSessionDouble({ cwd }) });
+    defaultExport(api);
+
+    const { result } = await api.invokeTool("ask_user", validParams());
+    assert.equal(result.structuredContent.status, "error");
+    assert.equal(result.structuredContent.question_id, "q-modes", "группа вопроса присутствует");
+    assert.match(result.content[0].text, /sync UI failure/);
+    assert.ok(!existsSync(join(stateDir, "resolutions", "q-modes.json")), "ответ не записан");
+    assert.ok(existsSync(join(stateDir, "pending.json")), "вопрос остаётся ожидающим");
+  });
+});

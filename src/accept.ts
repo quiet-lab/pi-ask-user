@@ -134,6 +134,50 @@ export function buildResolution(
   return record;
 }
 
+/**
+ * Проверяет существующий исход против сохранённого вопроса (решение 25):
+ * маршрутные поля, ключ и содержимое ответа должны совпадать. Возвращает
+ * причину отклонения либо `null`, если исход допустим.
+ */
+export function validateResolutionMatchesQuestion(
+  question: QuestionRecord,
+  resolution: Resolution,
+): string | null {
+  if (resolution.question_id !== question.question_id) {
+    return "question_id исхода не совпадает с сохранённым вопросом";
+  }
+  if (resolution.workspace !== question.workspace || resolution.task !== question.task) {
+    return "workspace/task исхода не совпадают с сохранённым вопросом";
+  }
+  if (resolution.idempotency_key !== question.idempotency_key) {
+    return "idempotency_key исхода не совпадает с сохранённым вопросом";
+  }
+  if (resolution.kind === "answer") {
+    const answer = resolution.answer;
+    if (!answer) {
+      return "в исходе-ответе отсутствует answer";
+    }
+    if (answer.kind === "option") {
+      const option = question.question.options.find(
+        (candidate) => candidate.id === answer.option_id,
+      );
+      if (!option) {
+        return `несуществующий вариант «${answer.option_id}» в исходе`;
+      }
+      if (answer.label !== option.label) {
+        return "label варианта в исходе не совпадает с сохранённым вопросом";
+      }
+    } else if (answer.kind === "free") {
+      if (typeof answer.text !== "string" || answer.text.trim().length === 0) {
+        return "свободный ответ в исходе должен быть непустым";
+      }
+    } else {
+      return "неизвестный вид answer в исходе";
+    }
+  }
+  return null;
+}
+
 function existingOutcome(resolution: Resolution, question: QuestionRecord): AcceptOutcome {
   if (resolution.kind === "answer") {
     return { kind: "already_answered", resolution, question };

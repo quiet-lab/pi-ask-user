@@ -178,7 +178,11 @@ function main(): void {
   }
 
   let decisionPath: string | null = null;
-  if (outcome.kind === "answered" && outcome.resolution.kind === "answer") {
+  // Проекция файла решения создаётся для исхода-ответа как при первом приёме,
+  // так и при повторе `already_answered`: если процесс упал между resolution и
+  // decision, повторный вызов восстанавливает отсутствующий файл (A-06).
+  // Существующий файл не перезаписывается.
+  if (outcome.resolution.kind === "answer") {
     const decision = projectDecision(resolved.taskDir, outcome.resolution);
     decisionPath = decision?.path ?? null;
   }

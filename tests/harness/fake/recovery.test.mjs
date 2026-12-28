@@ -13,6 +13,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  rmdirSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -26,6 +27,7 @@ import {
   assistantMessageWithToolCall,
   createSessionDouble,
 } from "../drivers/session.mjs";
+import { createRpcUiDouble } from "../drivers/rpc.mjs";
 import { createTuiDouble, createTuiUiDouble } from "../drivers/tui.mjs";
 import { ROOT } from "../drivers/paths.mjs";
 
@@ -859,5 +861,234 @@ test("S-01-3: session_shutdown закрывает watcher идемпотентн
     writeResolutionFile(stateDir, "q-recovery", answerResolution(stateDir, "q-recovery"));
     await sent;
     assert.equal(api.sentMessages.length, 1);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Регрессии независимого ревью fix-review-pkg (1–7)
+// ---------------------------------------------------------------------------
+
+test("A-02-1: ответ при живом execute в ветви без вопроса откладывает запись", async () => {
+  const stateDir = tempDir();
+  const cwd = tempDir("cwd-");
+  const session = createSessionDouble({ cwd, sessionFile: join(cwd, "session.jsonl") });
+  const root = session.appendMessage({
+    role: "user",
+    content: [{ type: "text", text: "начало" }],
+    timestamp: Date.now(),
+  });
+
+  await withEnv({ PI_ASK_USER_STATE_DIR: stateDir, HERDR_WORKSPACE_ID: "w-a02-live" }, async () => {
+    const rpc = createRpcUiDouble();
+    const api = newApi({ mode: "rpc", cwd, ui: rpc, sessionManager: session });
+    defaultExport(api);
+
+    const pending = api.invokeTool("ask_user", validParams());
+    await Promise.resolve();
+    assert.equal(rpc.pendingCount(), 1, "execute остаётся активным");
+
+    const questionLeafId = session.getLeafId();
+    session.branch(root.id); // ветвь B без вопроса
+
+    writeResolutionFile(stateDir, "q-recovery", answerResolution(stateDir, "q-recovery"));
+    await api.emit("session_tree", { type: "session_tree", newLeafId: root.id, oldLeafId: questionLeafId });
+
+    const { result } = await pending;
+    assert.equal(result.structuredContent.status, "answered", "execute разрешён");
+    assert.equal(customEntries(session, "ask_user.answer").length, 0, "в ветви B нет записи ответа");
+
+    // Возврат в ветвь вопроса добавляет ровно одну запись и не шлёт отдельное
+    // сообщение: ответ уже доставлен результатом живого execute().
+    session.branch(questionLeafId);
+    await api.emit("session_tree", { type: "session_tree", newLeafId: questionLeafId, oldLeafId: root.id });
+
+    assert.equal(customEntries(session, "ask_user.answer").length, 1, "ровно одна запись в ветви A");
+    assert.equal(api.sentMessages.length, 0, "при живом execute нет отдельного sendMessage");
+  });
+});
+
+test("S-03-2: возобновление на ветви без вопроса не открывает overlay", async () => {
+  const stateDir = tempDir();
+  const cwd = tempDir("cwd-");
+  const sessionFile = join(cwd, "session.jsonl");
+  const session = createSessionDouble({ cwd, sessionFile });
+  const root = session.appendMessage({
+    role: "user",
+    content: [{ type: "text", text: "корень" }],
+    timestamp: Date.now(),
+  });
+
+  await withEnv({ PI_ASK_USER_STATE_DIR: stateDir, HERDR_WORKSPACE_ID: "w-s03-2-overlay" }, async () => {
+    const seed = newApi({ mode: "print", cwd, sessionManager: session });
+    defaultExport(seed);
+    await seed.invokeTool("ask_user", validParams());
+  });
+
+  await withEnv({ PI_ASK_USER_STATE_DIR: stateDir, HERDR_WORKSPACE_ID: "w-s03-2-overlay" }, async () => {
+    const env = createTuiDouble({ width: 80, height: 40 });
+    const ui = createTuiUiDouble(env);
+    session.branch(root.id); // ветвь без вопроса
+    const api = newApi({ mode: "tui", cwd, ui, sessionManager: session });
+    defaultExport(api);
+
+    await api.emit("session_start", { type: "session_start", reason: "resume" });
+    await Promise.resolve();
+    await Promise.resolve();
+
+    assert.equal(env.overlays.length, 0, "на ветви без вопроса overlay не открывается");
+    assert.equal(customEntries(session, "ask_user.question").length, 1, "вопрос не импортирован повторно");
+  });
+});
+
+test("S-02-1: RPC-вопрос после restart доступен через /ask-user open", async () => {
+  const stateDir = tempDir();
+  const cwd = tempDir("cwd-");
+  const session = createSessionDouble({ cwd, sessionFile: join(cwd, "session.jsonl") });
+
+  await withEnv({ PI_ASK_USER_STATE_DIR: stateDir, HERDR_WORKSPACE_ID: "w-s02-1-rpc" }, async () => {
+    const seed = newApi({ mode: "print", cwd, sessionManager: session });
+    defaultExport(seed);
+    await seed.invokeTool("ask_user", validParams());
+  });
+
+  await withEnv({ PI_ASK_USER_STATE_DIR: stateDir, HERDR_WORKSPACE_ID: "w-s02-1-rpc" }, async () => {
+    const rpc = createRpcUiDouble();
+    const api = newApi({ mode: "rpc", cwd, ui: rpc, sessionManager: session });
+    defaultExport(api);
+    await api.emit("session_start", { type: "session_start", reason: "reload" });
+
+    const command = api.commands.get("ask-user");
+    const reopen = command.handler("open", createToolContextDouble(api));
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.equal(rpc.pendingCount(), 1, "RPC select показан после restart");
+
+    rpc.respond("1. Сохранить в состоянии задачи — Переживёт перезапуск");
+    await reopen;
+    assert.equal(api.sentMessages.length, 1);
+    assert.equal(api.sentMessages[0].options.triggerTurn, true);
+    assert.equal(customEntries(session, "ask_user.answer").length, 1);
+  });
+});
+
+test("S-05-1: /ask-user answer в rpc без активного execute доставляет ответ", async () => {
+  const stateDir = tempDir();
+  const cwd = tempDir("cwd-");
+  const session = createSessionDouble({ cwd, sessionFile: join(cwd, "session.jsonl") });
+
+  await withEnv({ PI_ASK_USER_STATE_DIR: stateDir, HERDR_WORKSPACE_ID: "w-s05-rpc" }, async () => {
+    const api = newApi({ mode: "rpc", cwd, sessionManager: session });
+    defaultExport(api);
+    const { result } = await api.invokeTool("ask_user", validParams());
+    assert.equal(result.structuredContent.status, "aborted", "двойник RPC отменяет диалог");
+
+    const command = api.commands.get("ask-user");
+    await command.handler("answer q-recovery --option task-state", createToolContextDouble(api));
+
+    assert.equal(api.sentMessages.length, 1, "ответ доставлен одним sendMessage");
+    assert.equal(api.sentMessages[0].options.triggerTurn, true);
+    assert.equal(api.sentMessages[0].message.customType, "ask_user.answer");
+    assert.equal(customEntries(session, "ask_user.answer").length, 1);
+  });
+});
+
+test("S-01 / A-04: чужой resolution через session_start игнорируется без записи", async () => {
+  const stateDir = tempDir();
+  const cwd = tempDir("cwd-");
+  const session = createSessionDouble({ cwd, sessionFile: join(cwd, "session.jsonl") });
+
+  await withEnv({ PI_ASK_USER_STATE_DIR: stateDir, HERDR_WORKSPACE_ID: "w-owner" }, async () => {
+    const seed = newApi({ mode: "print", cwd, sessionManager: session });
+    defaultExport(seed);
+    await seed.invokeTool("ask_user", validParams());
+
+    const bad = answerResolution(stateDir, "q-recovery");
+    bad.workspace = "w-other";
+    bad.task = "tool-managed:/other";
+    bad.idempotency_key = `sha256:${"f".repeat(64)}`;
+    writeResolutionFile(stateDir, "q-recovery", bad);
+  });
+
+  await withEnv({ PI_ASK_USER_STATE_DIR: stateDir, HERDR_WORKSPACE_ID: "w-owner" }, async () => {
+    const api = newApi({ mode: "rpc", cwd, sessionManager: session });
+    const ignored = [];
+    api.events.on("ask_user:resolution_ignored", (payload) => ignored.push(payload));
+    defaultExport(api);
+    await api.emit("session_start", { type: "session_start", reason: "reload" });
+
+    assert.equal(api.sentMessages.length, 0, "ответ не доставлен");
+    assert.equal(customEntries(session, "ask_user.answer").length, 0, "запись ответа не создана");
+    assert.equal(ignored.length, 1, "диагностика зафиксирована");
+    assert.equal(ignored[0].question_id, "q-recovery");
+  });
+});
+
+test("S-01: ошибка watcher завершает активный execute error без ответа", async () => {
+  const stateDir = tempDir();
+  const cwd = tempDir("cwd-");
+  const session = createSessionDouble({ cwd, sessionFile: join(cwd, "session.jsonl") });
+
+  await withEnv({ PI_ASK_USER_STATE_DIR: stateDir, HERDR_WORKSPACE_ID: "w-watcher-error" }, async () => {
+    const rpc = createRpcUiDouble();
+    const api = newApi({ mode: "rpc", cwd, ui: rpc, sessionManager: session });
+    const errors = [];
+    api.events.on("ask_user:watcher_error", (payload) => errors.push(payload));
+    defaultExport(api);
+
+    const pending = api.invokeTool("ask_user", validParams());
+    await Promise.resolve();
+    assert.equal(rpc.pendingCount(), 1, "execute активен");
+
+    // Ломаем каталог resolutions: повторное открытие watcher не сможет его создать.
+    rmdirSync(join(stateDir, "resolutions"));
+    writeFileSync(join(stateDir, "resolutions"), "not a dir", "utf8");
+
+    await api.emit("session_shutdown", { type: "session_shutdown", reason: "reload" });
+    await api.emit("session_start", { type: "session_start", reason: "reload" });
+
+    const { result } = await pending;
+    assert.equal(result.structuredContent.status, "error");
+    assert.match(result.content[0].text, /ошибка watcher/);
+    assert.equal(existsSync(join(stateDir, "resolutions", "q-recovery.json")), false, "ответ не записан");
+    assert.equal(errors.length, 1, "диагностика ошибки watcher");
+  });
+});
+
+test("S-02-2: session_tree скрывает и возвращает overlay по активной ветви", async () => {
+  const stateDir = tempDir();
+  const cwd = tempDir("cwd-");
+  const session = createSessionDouble({ cwd, sessionFile: join(cwd, "session.jsonl") });
+  const root = session.appendMessage({
+    role: "user",
+    content: [{ type: "text", text: "корень" }],
+    timestamp: Date.now(),
+  });
+
+  await withEnv({ PI_ASK_USER_STATE_DIR: stateDir, HERDR_WORKSPACE_ID: "w-s02-2-overlay" }, async () => {
+    const env = createTuiDouble({ width: 80, height: 40 });
+    const ui = createTuiUiDouble(env);
+    const api = newApi({ mode: "tui", cwd, ui, sessionManager: session });
+    defaultExport(api);
+
+    const pending = api.invokeTool("ask_user", validParams());
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.equal(env.overlays.length, 1, "overlay открыт в ветви вопроса");
+    const questionLeafId = session.getLeafId();
+
+    // Переход в ветвь без вопроса скрывает overlay.
+    session.branch(root.id);
+    await api.emit("session_tree", { type: "session_tree", newLeafId: root.id, oldLeafId: questionLeafId });
+    assert.equal(env.overlays.length, 1, "overlay не закрыт, а скрыт");
+    assert.equal(env.overlays[0].handle.isHidden(), true, "overlay скрыт на ветви без вопроса");
+
+    // Возврат в ветвь вопроса показывает overlay снова.
+    session.branch(questionLeafId);
+    await api.emit("session_tree", { type: "session_tree", newLeafId: questionLeafId, oldLeafId: root.id });
+    assert.equal(env.overlays[0].handle.isHidden(), false, "overlay снова виден");
+
+    // Завершить вызов ответом, чтобы не оставить зависший execute.
+    env.pressKey("\r");
+    await pending;
   });
 });

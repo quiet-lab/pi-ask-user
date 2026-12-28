@@ -1,5 +1,10 @@
 import type { ExtensionAPI, ExtensionContext, SessionEntry } from "@earendil-works/pi-coding-agent";
-import { findQuestion, projectDecision } from "./accept.js";
+import {
+  findQuestion,
+  projectDecision,
+  validateResolutionMatchesQuestion,
+  type DecisionProjection,
+} from "./accept.js";
 import type { HerdrBlockedController } from "./herdr.js";
 import type { InteractiveController } from "./interactive.js";
 import {
@@ -26,6 +31,7 @@ interface PendingProjection {
   route: Route;
   question: QuestionRecord;
   resolution: Resolution;
+  hadActiveExecute: boolean;
 }
 
 export interface RecoveryController {
@@ -39,6 +45,16 @@ export interface RecoveryController {
     record: QuestionRecord,
     options?: { importIfMissing?: boolean },
   ): void;
+  /**
+   * Приём уже принятого исхода в этом процессе (команда/инструмент):
+   * разрешает активный `execute()` при наличии и выполняет или откладывает
+   * проекцию по активной ветви (A-02).
+   */
+  resolveAcceptedResolution(
+    route: Route,
+    question: QuestionRecord,
+    resolution: Resolution,
+  ): DecisionProjection | null;
   /** Идемпотентно закрывает watcher на `session_shutdown`. */
   shutdown(): void;
 }
@@ -128,13 +144,42 @@ export function createRecoveryController(
     return getBranch().some((entry) => isQuestionEntry(entry, questionId));
   }
 
+  /** Выполняет или откладывает проекцию исхода по активной ветви. */
+  function acceptExternalResolution(
+    route: Route,
+    question: QuestionRecord,
+    resolution: Resolution,
+    hadActiveExecute: boolean,
+  ): DecisionProjection | null {
+    // Признак «ответ уже доставлен живым execute()» должен пережить повторные
+    // проверки того же файла: watcher/lifecycle без активного wait не должны
+    // понижать его до «доставить sendMessage» после того, как execute разрешён.
+    const existing = pendingProjections.get(question.question_id);
+    const effectiveHadActiveExecute = hadActiveExecute || (existing?.hadActiveExecute ?? false);
+
+    const branch = getBranch();
+    interactive.setWaitingVisible(false);
+    const hasSession = sessionManager != null;
+    if (!hasSession || branch.some((entry) => isQuestionEntry(entry, question.question_id))) {
+      return completeProjection(branch, route, question, resolution, effectiveHadActiveExecute);
+    }
+    // Активная ветвь без вопроса: запись, решение и продолжение откладываются
+    // до возврата в ветвь вопроса (A-02).
+    pendingProjections.set(question.question_id, { route, question, resolution, hadActiveExecute: effectiveHadActiveExecute });
+    return null;
+  }
+
   function completeProjection(
     branch: SessionEntry[],
     route: Route,
     question: QuestionRecord,
     resolution: Resolution,
-  ): void {
+    hadActiveExecute: boolean,
+  ): DecisionProjection | null {
+    if (!interactive.markProjected(resolution)) return null;
     interactive.setWaitingVisible(false);
+    let decision: DecisionProjection | null = null;
+
     if (resolution.kind === "answer") {
       if (!branch.some((entry) => isAnswerEntry(entry, resolution.resolution_id))) {
         try {
@@ -143,16 +188,20 @@ export function createRecoveryController(
           // Запись ответа повторится при следующем восстановлении.
         }
       }
-      projectDecision(route.taskDir, resolution);
+      decision = projectDecision(route.taskDir, resolution);
 
-      if (!branch.some((entry) => isDeliveryMarker(entry, resolution.resolution_id))) {
+      if (hadActiveExecute) {
+        // Ответ уже доставлен результатом ожидающего `execute()`.
+        herdr.onQuestionResolved(question.question_id, route.mode, true, () => {});
+      } else if (!branch.some((entry) => isDeliveryMarker(entry, resolution.resolution_id))) {
         // В tui доставка и снятие blocked идут через слой HERDR-PKG; в rpc
         // blocked нет, поэтому ответ доставляется напрямую одним sendMessage.
+        // В print/json ответ доставляется результатом повторного вызова (S-05).
         if (route.mode === "tui") {
           herdr.onQuestionResolved(question.question_id, route.mode, false, () =>
             deliverAnswerMessage(pi, question, resolution),
           );
-        } else {
+        } else if (route.mode === "rpc") {
           deliverAnswerMessage(pi, question, resolution);
         }
       } else {
@@ -168,28 +217,28 @@ export function createRecoveryController(
           // Запись отзыва повторится при следующем восстановлении.
         }
       }
-      herdr.onQuestionResolved(question.question_id, route.mode, false, () => {});
+      herdr.onQuestionResolved(question.question_id, route.mode, hadActiveExecute ? true : false, () => {});
     }
 
-    interactive.closeCurrentQuestion();
+    interactive.closeQuestion(question.question_id);
     pendingProjections.delete(question.question_id);
+    return decision;
   }
 
   function processResolution(route: Route, questionId: string, resolution: Resolution): void {
     const question = findQuestion(route.stateDir, questionId);
     if (!question) return;
-    // Активный `execute()` получит исход сам: проекцию и снятие blocked выполняет
-    // его продолжение, а восстановление не дублирует запись и доставку (M-03, H-04).
-    if (interactive.tryResolveExternal(questionId, route.stateDir, resolution)) {
+
+    // Существующий исход обязан совпадать с сохранённым вопросом по маршруту,
+    // ключу и содержимому; чужой/несовпадающий исход игнорируется (A-04, S-01).
+    const invalidReason = validateResolutionMatchesQuestion(question, resolution);
+    if (invalidReason) {
+      pi.events.emit("ask_user:resolution_ignored", { question_id: questionId, reason: invalidReason });
       return;
     }
-    const branch = getBranch();
-    if (!branch.some((entry) => isQuestionEntry(entry, questionId))) {
-      // Активная ветвь без вопроса: запись и продолжение откладываются (A-02).
-      pendingProjections.set(questionId, { route, question, resolution });
-      return;
-    }
-    completeProjection(branch, route, question, resolution);
+
+    const hadActiveExecute = interactive.tryResolveExternal(questionId, route.stateDir, resolution);
+    acceptExternalResolution(route, question, resolution, hadActiveExecute);
   }
 
   function checkResolution(route: Route, questionId: string): void {
@@ -209,7 +258,16 @@ export function createRecoveryController(
     watchingQuestionId = questionId;
     watchingStateDir = route.stateDir;
     // Сначала подписка, затем разовое чтение существующего исхода (решение 25).
-    watcher = watchResolutions(route.stateDir, questionId, () => checkResolution(route, questionId));
+    watcher = watchResolutions(
+      route.stateDir,
+      questionId,
+      () => checkResolution(route, questionId),
+      (error) => {
+        const message = `ошибка watcher: ${error.message}`;
+        pi.events.emit("ask_user:watcher_error", { question_id: questionId, message });
+        interactive.failActiveWait(questionId, route.stateDir, message);
+      },
+    );
     checkResolution(route, questionId);
   }
 
@@ -249,8 +307,18 @@ export function createRecoveryController(
           ensureWatcher(route, record.question_id);
         }
         if (route.mode === "tui") {
-          // Повторно показать вопрос после restart без активного execute() (S-02-1).
-          interactive.restoreQuestion(ctx, route, record);
+          interactive.rememberUi(ctx.ui);
+          if (hasQuestionEntry(record.question_id)) {
+            // Повторно показать вопрос после restart без активного execute() (S-02-1).
+            interactive.restoreQuestion(ctx, route, record);
+          } else {
+            // Ветвь без вопроса: overlay не открывается, но статус/виджет
+            // сохраняют ожидание (S-03-2).
+            interactive.setWaitingVisible(true);
+          }
+        } else if (route.mode === "rpc") {
+          // RPC-вопрос доступен через `/ask-user open` после restart (S-02-1).
+          interactive.rememberQuestion(route, record);
         }
       }
     }
@@ -272,19 +340,28 @@ export function createRecoveryController(
     const branch = getBranch();
     for (const [questionId, projection] of [...pendingProjections]) {
       if (branch.some((entry) => isQuestionEntry(entry, questionId))) {
-        completeProjection(branch, projection.route, projection.question, projection.resolution);
+        completeProjection(branch, projection.route, projection.question, projection.resolution, projection.hadActiveExecute);
       }
     }
+  }
+
+  /** Управляет видимостью уже открытого overlay при смене ветви (S-02-2). */
+  function syncOverlayVisibility(): void {
+    const questionId = interactive.getCurrentQuestionId();
+    if (!questionId) return;
+    interactive.setCurrentQuestionVisible(hasQuestionEntry(questionId));
   }
 
   pi.on("session_start", (_event, ctx) => {
     sessionManager = ctx.sessionManager ?? null;
     restoreOnSessionStart(ctx, routeFromContext(ctx));
+    syncOverlayVisibility();
   });
 
   pi.on("session_tree", (_event, ctx) => {
     sessionManager = ctx.sessionManager ?? null;
     checkLifecycleResolution(routeFromContext(ctx));
+    syncOverlayVisibility();
   });
 
   pi.on("before_agent_start", (_event, ctx) => {
@@ -308,6 +385,14 @@ export function createRecoveryController(
         appendQuestionEntry(route, record);
       }
       ensureWatcher(route, record.question_id);
+    },
+    resolveAcceptedResolution(route, question, resolution) {
+      const hadActiveExecute = interactive.tryResolveExternal(
+        question.question_id,
+        route.stateDir,
+        resolution,
+      );
+      return acceptExternalResolution(route, question, resolution, hadActiveExecute);
     },
     shutdown() {
       closeWatcher();

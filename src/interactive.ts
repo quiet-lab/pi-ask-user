@@ -45,16 +45,24 @@ export interface InteractiveController {
   hasActiveWait(questionId: string, stateDir: string): boolean;
   /** Разрешить активное ожидание внешним исходом. */
   tryResolveExternal(questionId: string, stateDir: string, resolution: Resolution): boolean;
+  /** Ошибка watcher/фона: завершить активное ожидание `error` без ответа. */
+  failActiveWait(questionId: string, stateDir: string, message: string): void;
   /** Повторно открыть TUI-вопрос после restart (без активного `execute()`). */
   restoreQuestion(ctx: ExtensionContext, route: Route, question: QuestionRecord): void;
-  /** Открыть текущий скрытый overlay (`/ask-user open`, shortcut). */
-  openCurrentQuestion(ctx: ExtensionContext): void;
-  /** Закрыть текущий overlay (после внешнего исхода без активного `execute()`). */
-  closeCurrentQuestion(): void;
+  /** Открыть текущий скрытый вопрос (`/ask-user open`, shortcut), tui или rpc. */
+  openCurrentQuestion(ctx: ExtensionContext): void | Promise<void>;
+  /** Закрыть вопрос, если он является текущим. */
+  closeQuestion(questionId: string): void;
   /** Зарегистрировать TUI-сессию активного `execute()` для повторного открытия. */
   setCurrentTui(session: TuiSession | null): void;
   /** Запомнить текущий UI для статуса/виджета. */
   rememberUi(ui: ExtensionContext["ui"]): void;
+  /** Запомнить текущий вопрос для повторного открытия (tui и rpc). */
+  rememberQuestion(route: Route, question: QuestionRecord): void;
+  /** Идентификатор текущего запомненного вопроса (если есть). */
+  getCurrentQuestionId(): string | null;
+  /** Показать/скрыть overlay текущего вопроса по активной ветви. */
+  setCurrentQuestionVisible(visible: boolean): void;
   /** Отметить проекцию исхода, чтобы не дублировать custom entry/решение. */
   markProjected(resolution: Resolution): boolean;
   /** Статус/виджет ожидания. */
@@ -93,6 +101,7 @@ function completeActiveResolution(
   }
   controller.setWaitingVisible(false);
   herdr.onQuestionResolved(question.question_id, route.mode, true, () => {});
+  controller.closeQuestion(question.question_id);
 }
 
 /** Проекция исхода без активного `execute()`: запись, решение, доставка и снятие blocked. */
@@ -117,6 +126,7 @@ function completeResolutionWithoutActive(
       ? () => deliverAnswerMessage(pi, question, resolution)
       : () => {};
   herdr.onQuestionResolved(question.question_id, route.mode, false, deliver);
+  controller.closeQuestion(question.question_id);
 }
 
 /** Принимает ответ из восстановленного TUI-overlay (без активного `execute()`). */
@@ -128,13 +138,14 @@ function acceptWithoutActive(
   route: Route,
   question: QuestionRecord,
   payload: AcceptPayload,
+  source: "tui" | "rpc",
 ): void {
   const outcome = acceptAnswer(
     route.stateDir,
     question.question_id,
     route.workspace,
     route.task,
-    "tui",
+    source,
     payload,
   );
   if (outcome.kind === "error") {
@@ -152,7 +163,7 @@ export function createInteractiveController(
 ): InteractiveController {
   const waiters = new Map<string, ActiveWaiter>();
   const projected = new Set<string>();
-  let currentTui: TuiSession | null = null;
+  let currentQuestion: { route: Route; question: QuestionRecord; tuiSession: TuiSession | null } | null = null;
   let lastUi: ExtensionContext["ui"] | null = null;
 
   return {
@@ -182,6 +193,11 @@ export function createInteractiveController(
       waiter.resolve({ kind: "resolution", resolution });
       return true;
     },
+    failActiveWait(questionId, stateDir, message) {
+      const waiter = waiters.get(waiterKey(questionId, stateDir));
+      if (!waiter) return;
+      waiter.resolve({ kind: "error", message });
+    },
     markProjected(resolution) {
       if (projected.has(resolution.resolution_id)) return false;
       projected.add(resolution.resolution_id);
@@ -193,34 +209,66 @@ export function createInteractiveController(
     setWaitingVisible(visible) {
       if (lastUi) applyWaiting(lastUi, visible);
     },
+    rememberQuestion(route, question) {
+      currentQuestion = { route, question, tuiSession: null };
+    },
+    getCurrentQuestionId() {
+      return currentQuestion?.question.question_id ?? null;
+    },
+    setCurrentQuestionVisible(visible) {
+      currentQuestion?.tuiSession?.setVisible(visible);
+    },
     restoreQuestion(ctx, route, question) {
       lastUi = ctx.ui;
       applyWaiting(ctx.ui, true);
+      if (currentQuestion?.question.question_id === question.question_id && currentQuestion.tuiSession) {
+        currentQuestion.tuiSession.setVisible(true);
+        return;
+      }
+      this.rememberQuestion(route, question);
       const session = openTuiQuestion(ctx, question);
-      currentTui = session;
+      if (currentQuestion) currentQuestion.tuiSession = session;
       session.outcome.then((outcome) => {
         if (outcome.kind === "answer") {
-          acceptWithoutActive(pi, herdr, this, ctx, route, question, outcome.payload);
+          acceptWithoutActive(pi, herdr, this, ctx, route, question, outcome.payload, "tui");
         } else if (outcome.kind === "error") {
           ctx.ui.notify(`ask-user: error — ${outcome.message}`, "error");
         }
       });
     },
     setCurrentTui(session) {
-      currentTui = session;
+      if (currentQuestion) {
+        currentQuestion.tuiSession = session;
+      }
     },
     openCurrentQuestion(ctx) {
       lastUi = ctx.ui;
-      if (!currentTui) {
+      if (!currentQuestion) {
         ctx.ui.notify("ask-user: нет открытого вопроса", "info");
         return;
       }
-      currentTui.setVisible(true);
+      const current = currentQuestion;
+      if (current.route.mode === "tui") {
+        if (current.tuiSession) {
+          current.tuiSession.setVisible(true);
+        } else {
+          this.restoreQuestion(ctx, current.route, current.question);
+        }
+        return;
+      }
+      // RPC: повторно запустить штатные select/input (M-04-3, S-02-1).
+      return runRpcQuestion(ctx, current.question, undefined).then((outcome) => {
+        if (outcome.kind === "answer") {
+          acceptWithoutActive(pi, herdr, this, ctx, current.route, current.question, outcome.payload, "rpc");
+        } else if (outcome.kind === "error") {
+          ctx.ui.notify(`ask-user: error — ${outcome.message}`, "error");
+        }
+      });
     },
-    closeCurrentQuestion() {
-      if (!currentTui) return;
-      currentTui.close({ kind: "aborted" });
-      currentTui = null;
+    closeQuestion(questionId) {
+      if (currentQuestion?.question.question_id !== questionId) return;
+      currentQuestion.tuiSession?.close({ kind: "aborted" });
+      currentQuestion = null;
     },
   };
 }
@@ -252,6 +300,7 @@ export async function runInteractiveQuestion(
 
   controller.rememberUi(ctx.ui);
   controller.setWaitingVisible(true);
+  controller.rememberQuestion(route, question);
   const waiter = controller.beginWait(questionId, stateDir);
   let tuiSession: TuiSession | null = null;
 
@@ -264,14 +313,21 @@ export async function runInteractiveQuestion(
     else signal.addEventListener("abort", onAbort, { once: true });
   }
 
-  const uiPromise: Promise<WaitOutcome> = (() => {
-    if (route.mode === "tui") {
-      tuiSession = openTuiQuestion(ctx, question);
-      controller.setCurrentTui(tuiSession);
-      return tuiSession.outcome;
-    }
-    return runRpcQuestion(ctx, question, signal);
-  })();
+  // Синхронный throw `ctx.ui.custom()` (до возврата promise) должен стать
+  // структурированным результатом `error`, а не исключением `execute()`.
+  let uiPromise: Promise<WaitOutcome>;
+  try {
+    uiPromise = (() => {
+      if (route.mode === "tui") {
+        tuiSession = openTuiQuestion(ctx, question);
+        controller.setCurrentTui(tuiSession);
+        return tuiSession.outcome;
+      }
+      return runRpcQuestion(ctx, question, signal);
+    })();
+  } catch (error) {
+    uiPromise = Promise.resolve({ kind: "error", message: (error as Error).message });
+  }
 
   let outcome: WaitOutcome;
   try {
@@ -313,11 +369,12 @@ export async function runInteractiveQuestion(
     }
     resolution = accepted.resolution;
     resultQuestion = accepted.question;
+    completeActiveResolution(pi, herdr, controller, route, resultQuestion, resolution);
   } else {
+    // Внешний исход: проекцию custom entry/решения и снятие blocked выполняет
+    // recovery с учётом активной ветви (A-02, S-02-2).
     resolution = outcome.resolution;
   }
-
-  completeActiveResolution(pi, herdr, controller, route, resultQuestion, resolution);
 
   const status: ResultStatus = resolution.kind === "answer" ? "answered" : "withdrawn";
   return buildToolResult({ status, route, question: resultQuestion, resolution });

@@ -426,3 +426,27 @@ test("H-09-3: пакет публикует только pi.events и не ве�
     assert.deepEqual(emitted, ["herdr:blocked", "herdr:blocked"], "только события herdr:blocked через pi.events");
   });
 });
+
+test("H-02-1 / H-01-6: restore читает workspace из payload при расхождении env", async () => {
+  const home = tempDir("home-");
+  const cwdA = tempDir("cwd-a-");
+
+  // Вопрос создан в tool-managed области workspace=w-payload, cwd=cwdA.
+  await withEnv({ HOME: home, HERDR_WORKSPACE_ID: "w-payload" }, async () => {
+    const apiA = herdrApi({ cwd: cwdA });
+    await apiA.api.invokeTool("ask_user", validParams({ question_id: "q-a", topic: "Вопрос A" }));
+  });
+
+  // Новая сессия той же области, но env workspace отличается: восстановление
+  // обязано читать область payload {workspace, cwd}, а не HERDR_WORKSPACE_ID.
+  await withEnv({ HOME: home, HERDR_WORKSPACE_ID: "w-env-other" }, async () => {
+    const api = herdrApi({ cwd: cwdA });
+    assert.equal(api.events.length, 0);
+    api.api.events.emit("herdr:blocked:restore", { workspace: "w-payload", cwd: realpathSync(cwdA) });
+
+    assert.equal(api.events.length, 1, "восстановление публикует ровно один active:true");
+    assert.equal(api.events[0].active, true);
+    assert.match(api.events[0].label, /question_id: q-a/);
+    assert.match(api.events[0].label, /Тема: Вопрос A/);
+  });
+});

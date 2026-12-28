@@ -947,3 +947,44 @@ test("A-07: отзыв командой без причины используе
     assert.ok(resolution.reason.length > 0);
   });
 });
+
+test("A-06-2: повторный respond.js восстанавливает отсутствующий decision", async () => {
+  const taskDir = makeTaskDir();
+  const canonicalTaskDir = realpathSync(taskDir);
+
+  await withEnv(
+    { PI_COORDINATOR_TASK_DIR: taskDir, PI_COORDINATOR_TASK: "задача", HERDR_WORKSPACE_ID: "w-repair-decision" },
+    async () => {
+      const api = newApi();
+      defaultExport(api);
+      await createQuestion(api);
+    },
+  );
+
+  await withEnv({}, async () => {
+    const args = [
+      "--task-dir",
+      taskDir,
+      "--workspace",
+      "w-repair-decision",
+      "--task",
+      canonicalTaskDir,
+      "--question-id",
+      "choice-storage",
+      "--option",
+      "task-state",
+    ];
+    const first = runRespond(args);
+    assert.equal(first.status, 0, first.stderr);
+    assert.equal(JSON.parse(first.stdout).status, "answered");
+
+    // Моделируем сбой между созданием resolution и decision.
+    const decisionPath = join(canonicalTaskDir, "decisions", "choice-storage.json");
+    unlinkSync(decisionPath);
+
+    const second = runRespond(args);
+    assert.equal(second.status, 0, second.stderr);
+    assert.equal(JSON.parse(second.stdout).status, "already_answered");
+    assert.ok(existsSync(decisionPath), "decision восстановлен повторным вызовом");
+  });
+});

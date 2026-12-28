@@ -65,6 +65,7 @@ export function createHerdrBlockedController(pi: ExtensionAPI, packageDir: strin
 
     const route = computeRoute(process.env as Record<string, string | undefined>, {
       cwd: payload.cwd,
+      workspace: payload.workspace,
       mode: "tui",
     });
 
@@ -107,6 +108,19 @@ export function createHerdrBlockedController(pi: ExtensionAPI, packageDir: strin
       emitActiveTrue(questionId, fullText);
     },
     onQuestionResolved(questionId, mode, hasActiveExecute, sendContinuation) {
+      // Доставка ответа модели работает в `tui` и `rpc` (S-05-1); ограничение
+      // режимом `tui` относится только к событиям herdr:blocked (H-01-5).
+      // В `print`/`json` ответ доставляется результатом повторного вызова.
+      if (mode === "rpc") {
+        if (!hasActiveExecute) {
+          try {
+            sendContinuation();
+          } catch {
+            // Ошибка доставки в режиме без панели Herdr не поднимается выше.
+          }
+        }
+        return;
+      }
       if (mode !== "tui") return;
       const isBlocked = blockedQuestionId === questionId;
 

@@ -29,6 +29,8 @@ export interface Route {
 export interface RouteInputs {
   cwd: string;
   mode: Mode;
+  /** Явный workspace нагрузки (для `herdr:blocked:restore`) вместо env. */
+  workspace?: string;
   sessionId?: string;
   sessionFile?: string;
 }
@@ -71,7 +73,7 @@ export function computeStateDir(
 /** Вычисляет маршрут из доверенного окружения и контекста Pi. */
 export function computeRoute(env: RouteEnv, inputs: RouteInputs): Route {
   const cwd = canonicalPath(inputs.cwd);
-  const workspace = env.HERDR_WORKSPACE_ID ?? cwd;
+  const workspace = inputs.workspace ?? env.HERDR_WORKSPACE_ID ?? cwd;
   const taskDir = env.PI_COORDINATOR_TASK_DIR ? canonicalPath(env.PI_COORDINATOR_TASK_DIR) : undefined;
   const task = taskDir ?? `tool-managed:${cwd}`;
   const stateDir = computeStateDir(env, workspace, cwd, taskDir);

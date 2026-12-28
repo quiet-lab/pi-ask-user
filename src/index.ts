@@ -10,7 +10,6 @@ import {
   acceptAnswer,
   answerLabel,
   DEFAULT_WITHDRAW_REASON,
-  projectDecision,
   REFLECT_REQUIREMENT,
   type AcceptOutcome,
   type AcceptPayload,
@@ -26,12 +25,7 @@ import {
 import { createHerdrBlockedController } from "./herdr.js";
 import { computeIdempotencyKey } from "./idempotency.js";
 import { createInteractiveController, runInteractiveQuestion } from "./interactive.js";
-import {
-  answerEntryData,
-  deliverAnswerMessage,
-  questionEntryData,
-  withdrawnEntryData,
-} from "./project.js";
+import { questionEntryData } from "./project.js";
 import { createRecoveryController } from "./recovery.js";
 import { computeRoute, type Route } from "./route.js";
 import {
@@ -373,14 +367,10 @@ export default function registerAskUserExtension(pi: ExtensionAPI): void {
       if (outcome.kind === "error") {
         return buildToolResult({ status: "error", route, reason: outcome.message });
       }
-      // При активном `execute()` исход доставляет его продолжение; иначе отзыв
-      // проектируется здесь, а blocked снимается по H-04 без активного execute.
-      if (interactive.hasActiveWait(questionId, route.stateDir)) {
-        interactive.tryResolveExternal(questionId, route.stateDir, outcome.resolution);
-      } else if (outcome.kind === "answered") {
-        pi.appendEntry("ask_user.withdrawn", withdrawnEntryData(route, outcome.question, outcome.resolution));
-        interactive.setWaitingVisible(false);
-        herdr.onQuestionResolved(questionId, route.mode, false, () => {});
+      // Исход проектируется по активной ветви: при ветви без вопроса запись
+      // отзыва и снятие blocked откладываются до возврата (A-02).
+      if (outcome.kind === "answered") {
+        recovery.resolveAcceptedResolution(route, outcome.question, outcome.resolution);
       }
       const status: ResultStatus = outcome.kind === "already_answered" ? "already_answered" : "withdrawn";
       return buildToolResult({ status, route, question: outcome.question, resolution: outcome.resolution });
@@ -423,7 +413,7 @@ export default function registerAskUserExtension(pi: ExtensionAPI): void {
         return;
       }
       if (parsed.sub === "open") {
-        interactive.openCurrentQuestion(ctx);
+        await interactive.openCurrentQuestion(ctx);
         return;
       }
       const idError = validateQuestionId(parsed.questionId, "question_id");
@@ -450,29 +440,16 @@ export default function registerAskUserExtension(pi: ExtensionAPI): void {
 
       let decision: DecisionProjection | null = null;
 
-      // Ответ/отзыв разрешают вопрос. При активном `execute()` его продолжение
-      // выполняет проекцию и немедленно снимает blocked (H-04); иначе проекция
-      // выполняется здесь, а без активного execute ответ доставляется одним
-      // `pi.sendMessage(..., {triggerTurn:true})`.
-      if (outcome.kind !== "error") {
-        if (interactive.hasActiveWait(parsed.questionId, route.stateDir)) {
-          interactive.tryResolveExternal(parsed.questionId, route.stateDir, outcome.resolution);
-        } else {
-          if (outcome.kind === "answered") {
-            if (outcome.resolution.kind === "answer") {
-              pi.appendEntry("ask_user.answer", answerEntryData(route, outcome.question, outcome.resolution));
-              decision = projectDecision(route.taskDir, outcome.resolution);
-            } else {
-              pi.appendEntry("ask_user.withdrawn", withdrawnEntryData(route, outcome.question, outcome.resolution));
-            }
-          }
-          interactive.setWaitingVisible(false);
-          const deliver =
-            outcome.kind === "answered" && outcome.resolution.kind === "answer"
-              ? () => deliverAnswerMessage(pi, outcome.question, outcome.resolution)
-              : () => {};
-          herdr.onQuestionResolved(parsed.questionId, route.mode, false, deliver);
-        }
+      // Ответ/отзыв разрешают вопрос. Проекция выполняется по активной ветви:
+      // при ветви без вопроса запись, решение и доставка откладываются до
+      // возврата в ветвь вопроса (A-02).
+      if (outcome.kind === "answered") {
+        decision = recovery.resolveAcceptedResolution(route, outcome.question, outcome.resolution);
+      } else if (outcome.kind !== "error") {
+        // already_answered / withdrawn: исход уже существовал, проекция не
+        // повторяется; снимаем только видимое ожидание и blocked (если есть).
+        interactive.setWaitingVisible(false);
+        herdr.onQuestionResolved(parsed.questionId, route.mode, false, () => {});
       }
 
       ctx.ui.notify(commandNotifyText(outcome, decision), outcome.kind === "error" ? "error" : "info");
@@ -482,7 +459,7 @@ export default function registerAskUserExtension(pi: ExtensionAPI): void {
   pi.registerShortcut("ctrl+g", {
     description: "Открыть ожидающий вопрос ask_user",
     handler: (ctx) => {
-      interactive.openCurrentQuestion(ctx);
+      void interactive.openCurrentQuestion(ctx);
     },
   });
 }
