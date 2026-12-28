@@ -312,7 +312,7 @@
 
 ## HERDR-DUTY — изменение duty-herdr
 
-- [ ] HERDR-DUTY-1 В Herdr переносить `HookAuthority.source` и
+- [x] HERDR-DUTY-1 В Herdr переносить `HookAuthority.source` и
   `HookAuthority.message` через `EffectiveStateChange` и `PaneStateUpdate` в
   `PendingAgentNotification` и во все пути доставки: немедленный
   (`agent_notification_delivery`), отложенный
@@ -339,22 +339,22 @@
   `SemanticNotification.sound = None`, а `forward_agent_notification_delivery`
   берёт сохранённый `delivery.sound`. Полное message и новое событие
   сохранять в немедленном, отложенном и headless-путях (`H-06`, `H-07`).
-- [ ] HERDR-DUTY-2 В официальной integration добавить синхронный
+- [x] HERDR-DUTY-2 В официальной integration добавить синхронный
   `pi.events.emit("herdr:blocked:restore", {workspace, cwd})` в обработчике
   `session_start` после установки `rootSession`, до первой публикации
   состояния, и увеличить вместе `HERDR_INTEGRATION_VERSION` и
   `PI_INTEGRATION_VERSION` (`src/integration/mod.rs`). Wire, JSON API и
   `PROTOCOL_VERSION` не менять (`H-02`, `H-01-6`).
-- [ ] HERDR-DUTY-3 В существующий `NeedsAttention` добавить полный message к
+- [x] HERDR-DUTY-3 В существующий `NeedsAttention` добавить полный message к
   workspace/tab/pane context в App и headless, сохранить переводы строк и
   полный текст в данных уведомления. Не применять общий санитайзер и лимит 240
   `notification.show` к этому внутреннему пути (`H-05`).
-- [ ] HERDR-DUTY-4 Отрисовывать body многострочно с переносом по ширине,
+- [x] HERDR-DUTY-4 Отрисовывать body многострочно с переносом по ширине,
   растущей высотой и явным overflow при нехватке места; сохранить переход к
   панели и замену уведомления того же pane. Не менять OSC 7501,
   `notification.show`, rate limit, JSON API ответа, `SemanticNotification`
   wire shape/codec, `PROTOCOL_VERSION` и nested workspaces (`H-08`, `H-09`).
-- [ ] HERDR-DUTY-5 Написать и прогнать фальшивые тесты `duty-herdr`: полный
+- [x] HERDR-DUTY-5 Написать и прогнать фальшивые тесты `duty-herdr`: полный
   notification text, `blocked → blocked` с новым и неизменным message в
   немедленном, отложенном и headless-путях, одно новое уведомление при смене
   вопроса без повторного звука Request, один Request при первом входе,
