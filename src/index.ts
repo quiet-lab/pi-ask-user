@@ -1,4 +1,4 @@
-import { dirname, join, resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type {
   AgentToolResult,
@@ -6,7 +6,6 @@ import type {
   ExtensionContext,
   ToolDefinition,
 } from "@earendil-works/pi-coding-agent";
-import { canonicalJson, sha256Hex } from "./canonical.js";
 import {
   acceptAnswer,
   answerLabel,
@@ -17,14 +16,23 @@ import {
   type AcceptPayload,
   type DecisionProjection,
 } from "./accept.js";
+import { registerContextHook } from "./context.js";
 import {
   buildFullNotificationText,
   buildRespondCommandLines,
   buildToolResult,
   type ResultStatus,
 } from "./format.js";
-import { computeRoute, type Route } from "./route.js";
 import { createHerdrBlockedController } from "./herdr.js";
+import { computeIdempotencyKey } from "./idempotency.js";
+import {
+  answerEntryData,
+  deliverAnswerMessage,
+  questionEntryData,
+  withdrawnEntryData,
+} from "./project.js";
+import { createRecoveryController } from "./recovery.js";
+import { computeRoute, type Route } from "./route.js";
 import {
   AskUserParamsSchema,
   AskUserWithdrawParamsSchema,
@@ -32,7 +40,6 @@ import {
   validateAskUser,
   validateQuestionId,
   validateWithdraw,
-  type AskUserQuestion,
 } from "./schema.js";
 import {
   claimUnderLock,
@@ -45,26 +52,6 @@ import {
 
 /** Корень пакета (два уровня выше собранного `dist/index.js`). */
 const PACKAGE_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-
-/** Ключ идемпотентности по решению 7. */
-function computeIdempotencyKey(route: Route, questionId: string, question: AskUserQuestion): string {
-  const canonical = canonicalJson({
-    schema: "ask_user/v1",
-    workspace: route.workspace,
-    task: route.task,
-    question_id: questionId,
-    question: {
-      topic: question.topic,
-      step: question.step,
-      context: question.context,
-      docs: question.docs,
-      question: question.question,
-      options: question.options,
-      freeAnswer: true,
-    },
-  });
-  return `sha256:${sha256Hex(canonical)}`;
-}
 
 type IncomingResolution =
   | { kind: "proceed" }
@@ -103,21 +90,6 @@ function resolveIncoming(route: Route, questionId: string, idempotencyKey: strin
   return { kind: "proceed" };
 }
 
-function questionEntryData(route: Route, record: QuestionRecord): Record<string, unknown> {
-  return {
-    question_id: record.question_id,
-    idempotency_key: record.idempotency_key,
-    workspace: record.workspace,
-    task: record.task,
-    mode: record.mode,
-    question_file: join(route.stateDir, "questions", `${record.question_id}.json`),
-    resolution_file: join(route.stateDir, "resolutions", `${record.question_id}.json`),
-    session_file: record.session_file,
-    question: record.question,
-    full_notification_text: record.full_notification_text,
-  };
-}
-
 /** Результат повторного вызова с уже сохранённым исходом. */
 function resolvedRepeatResult(
   route: Route,
@@ -126,44 +98,6 @@ function resolvedRepeatResult(
 ): AgentToolResult {
   const status: ResultStatus = resolution.kind === "answer" ? "already_answered" : "withdrawn";
   return buildToolResult({ status, route, question, resolution });
-}
-
-/** Данные custom entry `ask_user.answer` (пишет только живой процесс Pi). */
-function answerEntryData(
-  route: Route,
-  question: QuestionRecord,
-  resolution: Resolution,
-): Record<string, unknown> {
-  return {
-    question_id: question.question_id,
-    idempotency_key: question.idempotency_key,
-    workspace: question.workspace,
-    task: question.task,
-    resolution_id: resolution.resolution_id,
-    answer: resolution.answer,
-    resolution_file: join(route.stateDir, "resolutions", `${question.question_id}.json`),
-    source: resolution.source,
-    submitted_at: resolution.submitted_at,
-  };
-}
-
-/** Данные custom entry `ask_user.withdrawn` (пишет только живой процесс Pi). */
-function withdrawnEntryData(
-  route: Route,
-  question: QuestionRecord,
-  resolution: Resolution,
-): Record<string, unknown> {
-  return {
-    question_id: question.question_id,
-    idempotency_key: question.idempotency_key,
-    workspace: question.workspace,
-    task: question.task,
-    resolution_id: resolution.resolution_id,
-    reason: resolution.reason,
-    resolution_file: join(route.stateDir, "resolutions", `${question.question_id}.json`),
-    source: resolution.source,
-    submitted_at: resolution.submitted_at,
-  };
 }
 
 type CommandParse =
@@ -218,31 +152,6 @@ function commandNotifyText(outcome: AcceptOutcome, decision: DecisionProjection 
   }
 }
 
-/** Сообщение доставки ответа без активного `execute()` (решение 28). */
-function deliverAnswerMessage(
-  pi: ExtensionAPI,
-  question: QuestionRecord,
-  resolution: Resolution,
-): void {
-  pi.sendMessage(
-    {
-      customType: "ask_user.answer",
-      content: `Принятый ответ: ${answerLabel(resolution)}`,
-      display: true,
-      details: {
-        question_id: question.question_id,
-        idempotency_key: question.idempotency_key,
-        workspace: question.workspace,
-        task: question.task,
-        resolution_id: resolution.resolution_id,
-        answer: resolution.answer,
-        source: resolution.source,
-      },
-    },
-    { triggerTurn: true },
-  );
-}
-
 /** Вычисляет маршрут из доверенного окружения и контекста. */
 function routeFromContext(ctx: ExtensionContext): Route {
   return computeRoute(process.env as Record<string, string | undefined>, {
@@ -262,6 +171,8 @@ function routeFromContext(ctx: ExtensionContext): Route {
  */
 export default function registerAskUserExtension(pi: ExtensionAPI): void {
   const herdr = createHerdrBlockedController(pi, PACKAGE_DIR);
+  const recovery = createRecoveryController(pi, herdr);
+  registerContextHook(pi);
 
   const tool: ToolDefinition<typeof AskUserParamsSchema> = {
     name: "ask_user",
@@ -285,7 +196,7 @@ export default function registerAskUserExtension(pi: ExtensionAPI): void {
       }
 
       const { question_id: questionId, question } = validation.value;
-      const idempotencyKey = computeIdempotencyKey(route, questionId, question);
+      const idempotencyKey = computeIdempotencyKey(route.workspace, route.task, questionId, question);
 
       const incoming = resolveIncoming(route, questionId, idempotencyKey);
       switch (incoming.kind) {
@@ -303,8 +214,12 @@ export default function registerAskUserExtension(pi: ExtensionAPI): void {
         case "repeat_resolved":
           return resolvedRepeatResult(route, incoming.question, incoming.resolution);
         case "repeat_waiting": {
-          // В tui/rpc вызов ожидает тот же ответ (пакет MODES); в print/json —
-          // немедленный повторный waiting_user (M-06-2).
+          // В tui/rpc вызов ожидает тот же ответ и при необходимости импортирует
+          // вопрос в текущую ветвь (S-03); в print/json — немедленный повторный
+          // waiting_user (M-06-2).
+          if (ctx.mode === "tui" || ctx.mode === "rpc") {
+            recovery.onInteractiveQuestion(ctx, route, incoming.question);
+          }
           const terminate = ctx.mode === "print" || ctx.mode === "json";
           return buildToolResult({
             status: "waiting_user",
@@ -359,6 +274,9 @@ export default function registerAskUserExtension(pi: ExtensionAPI): void {
         if (resolution) {
           return resolvedRepeatResult(route, stored, resolution);
         }
+        if (ctx.mode === "tui" || ctx.mode === "rpc") {
+          recovery.onInteractiveQuestion(ctx, route, stored);
+        }
         const terminate = ctx.mode === "print" || ctx.mode === "json";
         return buildToolResult({ status: "waiting_user", route, question: stored, terminate });
       }
@@ -377,8 +295,13 @@ export default function registerAskUserExtension(pi: ExtensionAPI): void {
         });
       }
 
+      // Интерактивное ожидание tui/rpc: watcher каталога `resolutions/` и
+      // восстановление (RECOVERY); сам диалог достроит пакет MODES.
+      if (ctx.mode === "tui" || ctx.mode === "rpc") {
+        recovery.onInteractiveQuestion(ctx, route, record, { importIfMissing: false });
+      }
+
       // CORE-6: print/json немедленно возвращают waiting_user с terminate.
-      // Интерактивное ожидание tui/rpc достроит пакет MODES.
       const terminate = ctx.mode === "print" || ctx.mode === "json";
       return buildToolResult({
         status: "waiting_user",

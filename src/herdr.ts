@@ -108,20 +108,23 @@ export function createHerdrBlockedController(pi: ExtensionAPI, packageDir: strin
     },
     onQuestionResolved(questionId, mode, hasActiveExecute, sendContinuation) {
       if (mode !== "tui") return;
-      if (blockedQuestionId !== questionId) return;
+      const isBlocked = blockedQuestionId === questionId;
 
       if (hasActiveExecute) {
-        emitActiveFalse(questionId);
+        if (isBlocked) emitActiveFalse(questionId);
         return;
       }
 
-      deferredLift = questionId;
+      // Без активного execute() продолжение доставляется всегда, даже если
+      // blocked в этом процессе ещё не публиковался (восстановление исхода).
       try {
         sendContinuation();
       } catch {
         // Ошибка отправки продолжения снимает blocked немедленно (H-04).
-        emitActiveFalse(questionId);
+        if (isBlocked) emitActiveFalse(questionId);
+        return;
       }
+      if (isBlocked) deferredLift = questionId;
     },
   };
 }

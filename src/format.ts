@@ -140,9 +140,9 @@ export interface BuildResultInput {
   fullText?: string;
 }
 
-/** Строит структурированный результат по контракту решений 9 и X-01…X-03. */
-export function buildToolResult(input: BuildResultInput): AgentToolResult {
-  const { status, route, question, resolution, pendingQuestionId, reason, terminate } = input;
+/** Структура `structuredContent`/`details` по контракту решений 9 и X-01…X-03. */
+export function buildStructuredContent(input: BuildResultInput): JsonObject {
+  const { status, route, question, resolution, pendingQuestionId } = input;
 
   const structured: JsonObject = {
     status,
@@ -168,6 +168,14 @@ export function buildToolResult(input: BuildResultInput): AgentToolResult {
     structured.pending_question_id = pendingQuestionId;
   }
 
+  return structured;
+}
+
+/** Строит структурированный результат по контракту решений 9 и X-01…X-03. */
+export function buildToolResult(input: BuildResultInput): AgentToolResult {
+  const { status, terminate } = input;
+
+  const structured = buildStructuredContent(input);
   const isError = !(status === "waiting_user" || status === "answered");
   const content = buildContentText(input);
   const details: JsonObject = { ...structured };

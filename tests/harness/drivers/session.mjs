@@ -155,11 +155,12 @@ export function fromSessionJsonl(text) {
  *
  * @param {Array<Function>} handlers Обработчики события `context`.
  * @param {Array<object>} messages Сообщения агента (deep copy предоставляет тест).
+ * @param {object} [ctx] Контекст расширения (второй аргумент обработчика).
  */
-export async function applyContextHook(handlers, messages) {
+export async function applyContextHook(handlers, messages, ctx) {
   let result = { messages };
   for (const handler of handlers) {
-    const next = await handler({ type: "context", messages: result.messages });
+    const next = await handler({ type: "context", messages: result.messages }, ctx);
     if (next && Array.isArray(next.messages)) {
       result = { messages: next.messages };
     }

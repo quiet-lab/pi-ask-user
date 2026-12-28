@@ -221,6 +221,14 @@ export function createExtensionApiDouble(options = {}) {
 
   api.sendMessage = function sendMessage(message, options) {
     api.sentMessages.push({ message, options: options ?? {} });
+    // В реальном Pi `sendMessage` сохраняет custom message в сессии: это отметка
+    // доставки, которую восстановление проверяет перед повторной отправкой.
+    api.sessionManager?.appendCustomMessageEntry?.(
+      message.customType,
+      message.content,
+      message.display ?? true,
+      message.details,
+    );
   };
 
   api.sendUserMessage = function sendUserMessage(content, options) {
