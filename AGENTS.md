@@ -18,4 +18,4 @@
 - Тесты проверяют внешнее поведение и контракт пакета через публичные
   интерфейсы; импортировать внутренние модули пакета в тестах нельзя.
 - Перед коммитом выполнять `npm run build`, `npm run typecheck`, `npm test` и
-  `openspec validate pi-ask-user-dialog --strict`.
+  `openspec validate pi-ask-user --strict`.

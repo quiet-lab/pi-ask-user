@@ -2,7 +2,8 @@
  * Машиночитаемая карта соответствия сценариев спецификации внешним
  * интерфейсам проверки.
  *
- * Читает `spec.md` дельты, извлекает требования и сценарии (157) и
+ * Читает основную спецификацию `openspec/specs/pi-ask-user/spec.md`,
+ * извлекает требования и сценарии (157) и
  * сопоставляет каждое требование внешним интерфейсам по таблице из
  * `design.md`. Сценарии с пометкой «Живая приёмка» помечаются и исключаются
  * из набора внешних проверок.
@@ -511,10 +512,10 @@ export function validateMap(map) {
   return errors;
 }
 
-/** Читает спецификацию дельты с диска. */
+/** Читает основную спецификацию пакета с диска. */
 export function readSpec(root) {
   return readFileSync(
-    resolve(root, "openspec/changes/pi-ask-user-dialog/specs/pi-ask-user/spec.md"),
+    resolve(root, "openspec/specs/pi-ask-user/spec.md"),
     "utf8",
   );
 }
@@ -625,7 +626,7 @@ export function main() {
     return;
   }
   const output = {
-    generatedFrom: "openspec/changes/pi-ask-user-dialog/specs/pi-ask-user/spec.md",
+    generatedFrom: "openspec/specs/pi-ask-user/spec.md",
     summary: summarize(map),
     requirements: map.requirements,
     scenarios: map.scenarios,
