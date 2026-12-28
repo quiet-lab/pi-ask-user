@@ -4,6 +4,7 @@ import type { JsonObject, JsonValue } from "@earendil-works/pi-ai";
 import type { Route } from "./route.js";
 import type { Resolution, QuestionRecord } from "./store.js";
 import type { AskUserQuestion } from "./schema.js";
+import { REFLECT_REQUIREMENT } from "./accept.js";
 
 /**
  * Полный текст уведомления, безопасная команда адресного ответа и
@@ -190,7 +191,7 @@ function buildContentText(input: BuildResultInput): string {
     }
     case "answered":
     case "already_answered":
-      return `Принятый ответ: ${answerText(resolution)}`;
+      return `Принятый ответ: ${answerText(resolution)}\n\n${REFLECT_REQUIREMENT}`;
     case "busy":
       return `В области маршрутизации уже ожидает вопрос ${pendingQuestionId ?? ""}`;
     case "conflict":

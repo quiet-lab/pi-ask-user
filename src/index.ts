@@ -3,10 +3,20 @@ import { fileURLToPath } from "node:url";
 import type {
   AgentToolResult,
   ExtensionAPI,
-  ExtensionToolContext,
+  ExtensionContext,
   ToolDefinition,
 } from "@earendil-works/pi-coding-agent";
 import { canonicalJson, sha256Hex } from "./canonical.js";
+import {
+  acceptAnswer,
+  answerLabel,
+  DEFAULT_WITHDRAW_REASON,
+  projectDecision,
+  REFLECT_REQUIREMENT,
+  type AcceptOutcome,
+  type AcceptPayload,
+  type DecisionProjection,
+} from "./accept.js";
 import {
   buildFullNotificationText,
   buildRespondCommandLines,
@@ -16,8 +26,11 @@ import {
 import { computeRoute, type Route } from "./route.js";
 import {
   AskUserParamsSchema,
+  AskUserWithdrawParamsSchema,
   buildOutputSchema,
   validateAskUser,
+  validateQuestionId,
+  validateWithdraw,
   type AskUserQuestion,
 } from "./schema.js";
 import {
@@ -112,6 +125,106 @@ function resolvedRepeatResult(
 ): AgentToolResult {
   const status: ResultStatus = resolution.kind === "answer" ? "already_answered" : "withdrawn";
   return buildToolResult({ status, route, question, resolution });
+}
+
+/** Данные custom entry `ask_user.answer` (пишет только живой процесс Pi). */
+function answerEntryData(
+  route: Route,
+  question: QuestionRecord,
+  resolution: Resolution,
+): Record<string, unknown> {
+  return {
+    question_id: question.question_id,
+    idempotency_key: question.idempotency_key,
+    workspace: question.workspace,
+    task: question.task,
+    resolution_id: resolution.resolution_id,
+    answer: resolution.answer,
+    resolution_file: join(route.stateDir, "resolutions", `${question.question_id}.json`),
+    source: resolution.source,
+    submitted_at: resolution.submitted_at,
+  };
+}
+
+/** Данные custom entry `ask_user.withdrawn` (пишет только живой процесс Pi). */
+function withdrawnEntryData(
+  route: Route,
+  question: QuestionRecord,
+  resolution: Resolution,
+): Record<string, unknown> {
+  return {
+    question_id: question.question_id,
+    idempotency_key: question.idempotency_key,
+    workspace: question.workspace,
+    task: question.task,
+    resolution_id: resolution.resolution_id,
+    reason: resolution.reason,
+    resolution_file: join(route.stateDir, "resolutions", `${question.question_id}.json`),
+    source: resolution.source,
+    submitted_at: resolution.submitted_at,
+  };
+}
+
+type CommandParse =
+  | { ok: true; sub: "answer"; questionId: string; optionId?: string; text?: string }
+  | { ok: true; sub: "withdraw"; questionId: string; reason: string }
+  | { ok: false; error: string };
+
+/** Безопасный разбор аргументов команды `/ask-user ...`. */
+function parseCommandArgs(args: string): CommandParse {
+  const trimmed = args.trim();
+  const firstSpace = trimmed.search(/\s/);
+  const sub = firstSpace === -1 ? trimmed : trimmed.slice(0, firstSpace);
+  const rest = firstSpace === -1 ? "" : trimmed.slice(firstSpace + 1).trim();
+
+  if (sub === "answer") {
+    const space = rest.search(/\s/);
+    if (space === -1) return { ok: false, error: "нужен question_id" };
+    const questionId = rest.slice(0, space);
+    const optionsPart = rest.slice(space + 1).trim();
+    if (optionsPart === "") return { ok: false, error: "нужен --option <id> или --text <текст>" };
+    const optionMatch = optionsPart.match(/^--option\s+(\S+)$/);
+    if (optionMatch) return { ok: true, sub: "answer", questionId, optionId: optionMatch[1] };
+    const textMatch = optionsPart.match(/^--text(?:\s+([\s\S]*))?$/);
+    if (textMatch) return { ok: true, sub: "answer", questionId, text: textMatch[1] ?? "" };
+    return { ok: false, error: "ровно один из --option <id> или --text <текст>" };
+  }
+  if (sub === "withdraw") {
+    const space = rest.search(/\s/);
+    if (rest === "") return { ok: false, error: "нужен question_id" };
+    const questionId = space === -1 ? rest : rest.slice(0, space);
+    const reason = space === -1 ? "" : rest.slice(space + 1).trim();
+    return { ok: true, sub: "withdraw", questionId, reason: reason.length > 0 ? reason : DEFAULT_WITHDRAW_REASON };
+  }
+  return { ok: false, error: `неизвестная подкоманда «${sub}»` };
+}
+
+/** Текст уведомления команды по исходу приёма. */
+function commandNotifyText(outcome: AcceptOutcome, decision: DecisionProjection | null): string {
+  switch (outcome.kind) {
+    case "error":
+      return `ask-user: error — ${outcome.message}`;
+    case "answered":
+      if (outcome.resolution.kind === "answer") {
+        const decisionLine = decision ? `Файл решения: ${decision.path}\n` : "";
+        return `ask-user: answered — Принятый ответ: ${answerLabel(outcome.resolution)}\n${decisionLine}${REFLECT_REQUIREMENT}`;
+      }
+      return `ask-user: withdrawn — Вопрос отозван: ${outcome.resolution.reason ?? ""}`;
+    case "already_answered":
+      return `ask-user: already_answered — Принятый ответ: ${answerLabel(outcome.resolution)}\n${REFLECT_REQUIREMENT}`;
+    case "withdrawn":
+      return `ask-user: withdrawn — Вопрос отозван: ${outcome.resolution.reason ?? ""}`;
+  }
+}
+
+/** Вычисляет маршрут из доверенного окружения и контекста. */
+function routeFromContext(ctx: ExtensionContext): Route {
+  return computeRoute(process.env as Record<string, string | undefined>, {
+    cwd: ctx.cwd,
+    mode: ctx.mode,
+    sessionId: ctx.sessionManager?.getSessionId?.(),
+    sessionFile: ctx.sessionManager?.getSessionFile?.(),
+  });
 }
 
 /**
@@ -271,4 +384,109 @@ export default function registerAskUserExtension(pi: ExtensionAPI): void {
   };
 
   pi.registerTool(tool);
+
+  const withdrawTool: ToolDefinition<typeof AskUserWithdrawParamsSchema> = {
+    name: "ask_user_withdraw",
+    label: "Отозвать вопрос пользователю",
+    description:
+      "Отозвать ожидающий вопрос: освободить слот без ответа и без файла решения.",
+    parameters: AskUserWithdrawParamsSchema,
+    executionMode: "sequential",
+    outputSchema: buildOutputSchema(),
+    async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
+      const route = routeFromContext(ctx);
+      const validation = validateWithdraw(params);
+      if (!validation.ok) {
+        return buildToolResult({ status: "error", route, reason: validation.error });
+      }
+      const { question_id: questionId, reason } = validation.value;
+      const outcome = acceptAnswer(
+        route.stateDir,
+        questionId,
+        route.workspace,
+        route.task,
+        "command",
+        { kind: "withdraw", reason },
+      );
+      if (outcome.kind === "error") {
+        return buildToolResult({ status: "error", route, reason: outcome.message });
+      }
+      if (outcome.kind === "answered") {
+        pi.appendEntry("ask_user.withdrawn", withdrawnEntryData(route, outcome.question, outcome.resolution));
+      }
+      const status: ResultStatus = outcome.kind === "already_answered" ? "already_answered" : "withdrawn";
+      return buildToolResult({ status, route, question: outcome.question, resolution: outcome.resolution });
+    },
+    renderCall(args) {
+      return {
+        render() {
+          return [`ask_user_withdraw: ${String((args as { question_id?: unknown }).question_id ?? "")}`];
+        },
+        handleInput() {},
+        invalidate() {},
+      };
+    },
+    renderResult(result) {
+      const structured = result.structuredContent;
+      const status =
+        structured && typeof structured === "object" && !Array.isArray(structured) && "status" in structured
+          ? String(structured.status)
+          : "…";
+      return {
+        render() {
+          return [`ask_user_withdraw: ${status}`];
+        },
+        handleInput() {},
+        invalidate() {},
+      };
+    },
+  };
+
+  pi.registerTool(withdrawTool);
+
+  pi.registerCommand("ask-user", {
+    description:
+      "Ответ и отзыв вопроса: /ask-user answer <question_id> --option <id>|--text <текст>, /ask-user withdraw <question_id> [причина]",
+    handler: async (args, ctx) => {
+      const route = routeFromContext(ctx);
+      const parsed = parseCommandArgs(args);
+      if (!parsed.ok) {
+        ctx.ui.notify(`ask-user: error — ${parsed.error}`, "error");
+        return;
+      }
+      const idError = validateQuestionId(parsed.questionId, "question_id");
+      if (idError) {
+        ctx.ui.notify(`ask-user: error — ${idError}`, "error");
+        return;
+      }
+
+      const payload: AcceptPayload =
+        parsed.sub === "answer"
+          ? parsed.optionId !== undefined
+            ? { kind: "option", optionId: parsed.optionId }
+            : { kind: "free", text: parsed.text ?? "" }
+          : { kind: "withdraw", reason: parsed.reason };
+
+      const outcome = acceptAnswer(
+        route.stateDir,
+        parsed.questionId,
+        route.workspace,
+        route.task,
+        "command",
+        payload,
+      );
+
+      let decision: DecisionProjection | null = null;
+      if (outcome.kind === "answered") {
+        if (outcome.resolution.kind === "answer") {
+          pi.appendEntry("ask_user.answer", answerEntryData(route, outcome.question, outcome.resolution));
+          decision = projectDecision(route.taskDir, outcome.resolution);
+        } else {
+          pi.appendEntry("ask_user.withdrawn", withdrawnEntryData(route, outcome.question, outcome.resolution));
+        }
+      }
+
+      ctx.ui.notify(commandNotifyText(outcome, decision), outcome.kind === "error" ? "error" : "info");
+    },
+  });
 }

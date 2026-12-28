@@ -59,6 +59,44 @@ export interface ValidatedAskUser {
   question: AskUserQuestion;
 }
 
+/** Схема аргументов `ask_user_withdraw`. */
+export const AskUserWithdrawParamsSchema = Type.Object(
+  {
+    question_id: Type.String(),
+    reason: Type.String(),
+  },
+  { additionalProperties: false },
+);
+
+export interface ValidatedWithdraw {
+  question_id: string;
+  reason: string;
+}
+
+/** Содержательная валидация аргументов `ask_user_withdraw`. */
+export function validateWithdraw(
+  params: unknown,
+): { ok: true; value: ValidatedWithdraw } | { ok: false; error: string } {
+  if (params === null || typeof params !== "object" || Array.isArray(params)) {
+    return { ok: false, error: "аргументы должны быть объектом" };
+  }
+  const record = params as Record<string, unknown>;
+  for (const key of Object.keys(record)) {
+    if (key !== "question_id" && key !== "reason") {
+      return { ok: false, error: `неизвестный ключ «${key}»` };
+    }
+  }
+  const idError = validateQuestionId(record.question_id, "question_id");
+  if (idError) return { ok: false, error: idError };
+  if (typeof record.reason !== "string" || record.reason.trim().length === 0) {
+    return { ok: false, error: "reason должен быть непустой строкой" };
+  }
+  return {
+    ok: true,
+    value: { question_id: record.question_id as string, reason: record.reason as string },
+  };
+}
+
 /** Схема аргументов `ask_user`. */
 export const AskUserParamsSchema = Type.Object(
   {
