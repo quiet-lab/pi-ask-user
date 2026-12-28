@@ -51,18 +51,22 @@ test("двойник TUI: ctx.ui.custom создаёт компонент и ove
   const env = createTuiDouble();
   const ui = createTuiUiDouble(env);
   const made = [];
-  await ui.custom(
-    (tui, theme, keybindings) => {
-      made.push({ tui, theme, keybindings });
+  const pending = ui.custom(
+    (tui, theme, keybindings, done) => {
+      made.push({ tui, theme, keybindings, done });
       return { render: () => ["вопрос"], handleInput() {}, invalidate() {} };
     },
     { overlay: true, blocked: { kind: "question", message: "ждите" } },
   );
 
   assert.equal(made.length, 1);
+  await Promise.resolve();
   assert.equal(env.tui.hasOverlay(), true);
   assert.deepEqual(env.buffer(), ["вопрос"]);
   assert.equal(ui.calls.find((c) => c.kind === "custom")?.options.overlay, true);
+
+  env.lastCustom.done("результат");
+  assert.equal(await pending, "результат");
 });
 
 test("двойник RPC: select порождает запрос и разрешается ответом", async () => {

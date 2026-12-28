@@ -156,7 +156,9 @@ test("H-01-1 / H-05-1: создание вопроса в tui публикует
       const { api, events } = herdrApi({ cwd: tempDir("cwd-") });
       const { result } = await api.invokeTool("ask_user", validParams());
 
-      assert.equal(result.structuredContent.status, "waiting_user");
+      // Двойник UI здесь отменяет диалог: вопрос создан и Herdr заблокирован,
+      // а `execute()` получает aborted без ответа (M-03).
+      assert.equal(result.structuredContent.status, "aborted");
       assert.equal(events.length, 1);
       assert.deepEqual(Object.keys(events[0]).sort(), ["active", "label"]);
       assert.equal(events[0].active, true);
@@ -189,7 +191,11 @@ test("H-01-5: в rpc/print/json события herdr:blocked не публику
     await withEnv({ PI_ASK_USER_STATE_DIR: stateDir, HERDR_WORKSPACE_ID: "w-mode" }, async () => {
       const { api, events } = herdrApi({ mode, cwd: tempDir("cwd-") });
       const { result } = await api.invokeTool("ask_user", validParams());
-      assert.equal(result.structuredContent.status, "waiting_user");
+      if (mode === "rpc") {
+        assert.equal(result.structuredContent.status, "aborted", "двойник RPC отменяет диалог");
+      } else {
+        assert.equal(result.structuredContent.status, "waiting_user");
+      }
       assert.equal(events.length, 0, `режим ${mode} не должен публиковать herdr:blocked`);
     });
   }
@@ -202,7 +208,7 @@ test("H-01-3: повторное открытие не дублирует active
     await api.invokeTool("ask_user", validParams());
     const second = await api.invokeTool("ask_user", validParams());
 
-    assert.equal(second.result.structuredContent.status, "waiting_user");
+    assert.equal(second.result.structuredContent.status, "aborted", "двойник UI отменяет повторный диалог");
     assert.equal(events.length, 1, "повтор не публикует второй active:true");
     assert.equal(events[0].active, true);
   });
@@ -244,7 +250,7 @@ test("H-01-4: последовательный вопрос публикует a
     assert.equal(events[1].active, false);
 
     const second = await api.invokeTool("ask_user", validParams({ question_id: "q-b", topic: "Вопрос B" }));
-    assert.equal(second.result.structuredContent.status, "waiting_user");
+    assert.equal(second.result.structuredContent.status, "aborted", "двойник UI отменяет диалог нового вопроса");
 
     assert.equal(events.length, 3);
     assert.equal(events[0].active, true);

@@ -15,13 +15,11 @@ export function createRpcUiDouble() {
   const pending = [];
   let nextId = 1;
 
-  function enqueue(kind, payload, options) {
+  function enqueue(kind, payload) {
     const request = {
       id: nextId++,
       kind,
-      title: payload.title,
-      options: payload.options ?? {},
-      ...options,
+      ...payload,
     };
     requests.push(request);
     calls.push({ kind, request });
@@ -34,13 +32,13 @@ export function createRpcUiDouble() {
     requests,
     calls,
     select(title, options, opts) {
-      return enqueue("select", { title, options, opts }, { blockedKind: opts?.blockedKind });
+      return enqueue("select", { title, options, ...(opts ?? {}) });
     },
     confirm(title, message, opts) {
-      return enqueue("confirm", { title, message, opts });
+      return enqueue("confirm", { title, message, ...(opts ?? {}) });
     },
     input(title, placeholder, opts) {
-      return enqueue("input", { title, placeholder, opts }, { blockedKind: opts?.blockedKind });
+      return enqueue("input", { title, placeholder, ...(opts ?? {}) });
     },
     notify(message, type) {
       calls.push({ kind: "notify", message, type });

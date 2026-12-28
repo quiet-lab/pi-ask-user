@@ -1,6 +1,7 @@
 import type { ExtensionAPI, ExtensionContext, SessionEntry } from "@earendil-works/pi-coding-agent";
 import { findQuestion, projectDecision } from "./accept.js";
 import type { HerdrBlockedController } from "./herdr.js";
+import type { InteractiveController } from "./interactive.js";
 import {
   answerEntryData,
   deliverAnswerMessage,
@@ -87,6 +88,7 @@ function hasAskUserCall(entries: SessionEntry[], questionId: string): boolean {
 export function createRecoveryController(
   pi: ExtensionAPI,
   herdr: HerdrBlockedController,
+  interactive: InteractiveController,
 ): RecoveryController {
   let watcher: ResolutionWatcher | null = null;
   let watchingQuestionId: string | null = null;
@@ -132,6 +134,7 @@ export function createRecoveryController(
     question: QuestionRecord,
     resolution: Resolution,
   ): void {
+    interactive.setWaitingVisible(false);
     if (resolution.kind === "answer") {
       if (!branch.some((entry) => isAnswerEntry(entry, resolution.resolution_id))) {
         try {
@@ -168,12 +171,18 @@ export function createRecoveryController(
       herdr.onQuestionResolved(question.question_id, route.mode, false, () => {});
     }
 
+    interactive.closeCurrentQuestion();
     pendingProjections.delete(question.question_id);
   }
 
   function processResolution(route: Route, questionId: string, resolution: Resolution): void {
     const question = findQuestion(route.stateDir, questionId);
     if (!question) return;
+    // Активный `execute()` получит исход сам: проекцию и снятие blocked выполняет
+    // его продолжение, а восстановление не дублирует запись и доставку (M-03, H-04).
+    if (interactive.tryResolveExternal(questionId, route.stateDir, resolution)) {
+      return;
+    }
     const branch = getBranch();
     if (!branch.some((entry) => isQuestionEntry(entry, questionId))) {
       // Активная ветвь без вопроса: запись и продолжение откладываются (A-02).
@@ -227,7 +236,7 @@ export function createRecoveryController(
     }
   }
 
-  function restoreOnSessionStart(route: Route): void {
+  function restoreOnSessionStart(ctx: ExtensionContext, route: Route): void {
     const pending = readPending(route.stateDir);
     if (pending.kind === "present") {
       const record = pending.record;
@@ -238,6 +247,10 @@ export function createRecoveryController(
         maybeImportQuestion(route, record);
         if (route.mode === "tui" || route.mode === "rpc") {
           ensureWatcher(route, record.question_id);
+        }
+        if (route.mode === "tui") {
+          // Повторно показать вопрос после restart без активного execute() (S-02-1).
+          interactive.restoreQuestion(ctx, route, record);
         }
       }
     }
@@ -266,7 +279,7 @@ export function createRecoveryController(
 
   pi.on("session_start", (_event, ctx) => {
     sessionManager = ctx.sessionManager ?? null;
-    restoreOnSessionStart(routeFromContext(ctx));
+    restoreOnSessionStart(ctx, routeFromContext(ctx));
   });
 
   pi.on("session_tree", (_event, ctx) => {

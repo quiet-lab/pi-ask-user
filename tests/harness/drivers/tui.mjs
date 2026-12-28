@@ -141,7 +141,9 @@ export function createTuiDouble(options = {}) {
     },
     setClearOnShrink() {},
     setFocus(component) {
+      if (focused && focused !== component) focused.focused = false;
       focused = component;
+      if (component) component.focused = true;
     },
     getFocused() {
       return focused;
@@ -307,12 +309,28 @@ export function createTuiUiDouble(tuiEnv) {
       title = value;
       calls.push({ kind: "setTitle", value });
     },
-    async custom(factory, options) {
+    custom(factory, options) {
       calls.push({ kind: "custom", options });
-      const component = await factory(tuiEnv.tui, tuiEnv.theme, tuiEnv.keybindings, () => undefined);
-      const handle = tuiEnv.tui.showOverlay(component, options ?? {});
-      if (options?.onHandle) options.onHandle(handle);
-      return { component, handle };
+      return new Promise((resolve, reject) => {
+        let settled = false;
+        const done = (result) => {
+          if (settled) return;
+          settled = true;
+          resolve(result);
+        };
+        Promise.resolve(factory(tuiEnv.tui, tuiEnv.theme, tuiEnv.keybindings, done))
+          .then((component) => {
+            const handle = tuiEnv.tui.showOverlay(component, options ?? {});
+            if (options?.onHandle) options.onHandle(handle);
+            tuiEnv.lastCustom = { component, handle, done };
+          })
+          .catch((error) => {
+            if (!settled) {
+              settled = true;
+              reject(error);
+            }
+          });
+      });
     },
     pasteToEditor() {},
     setEditorText() {},

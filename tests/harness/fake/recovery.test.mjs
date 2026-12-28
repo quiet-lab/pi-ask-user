@@ -224,7 +224,9 @@ test("S-01-2 / S-05-1: внешний ответ доставляется одн
     const api = newApi({ mode: "rpc", cwd, sessionManager: session });
     defaultExport(api);
     const { result } = await api.invokeTool("ask_user", validParams());
-    assert.equal(result.structuredContent.status, "waiting_user");
+    // Двойник RPC отменяет диалог: вопрос остаётся ожидающим без активного
+    // `execute()`, поэтому внешний ответ доставляется одним sendMessage.
+    assert.equal(result.structuredContent.status, "aborted");
 
     const sent = whenSent(api);
     writeResolutionFile(stateDir, "q-recovery", answerResolution(stateDir, "q-recovery"));

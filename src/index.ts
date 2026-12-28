@@ -25,6 +25,7 @@ import {
 } from "./format.js";
 import { createHerdrBlockedController } from "./herdr.js";
 import { computeIdempotencyKey } from "./idempotency.js";
+import { createInteractiveController, runInteractiveQuestion } from "./interactive.js";
 import {
   answerEntryData,
   deliverAnswerMessage,
@@ -103,6 +104,7 @@ function resolvedRepeatResult(
 type CommandParse =
   | { ok: true; sub: "answer"; questionId: string; optionId?: string; text?: string }
   | { ok: true; sub: "withdraw"; questionId: string; reason: string }
+  | { ok: true; sub: "open" }
   | { ok: false; error: string };
 
 /** Безопасный разбор аргументов команды `/ask-user ...`. */
@@ -130,6 +132,9 @@ function parseCommandArgs(args: string): CommandParse {
     const questionId = space === -1 ? rest : rest.slice(0, space);
     const reason = space === -1 ? "" : rest.slice(space + 1).trim();
     return { ok: true, sub: "withdraw", questionId, reason: reason.length > 0 ? reason : DEFAULT_WITHDRAW_REASON };
+  }
+  if (sub === "open") {
+    return { ok: true, sub: "open" };
   }
   return { ok: false, error: `неизвестная подкоманда «${sub}»` };
 }
@@ -171,7 +176,8 @@ function routeFromContext(ctx: ExtensionContext): Route {
  */
 export default function registerAskUserExtension(pi: ExtensionAPI): void {
   const herdr = createHerdrBlockedController(pi, PACKAGE_DIR);
-  const recovery = createRecoveryController(pi, herdr);
+  const interactive = createInteractiveController(pi, herdr);
+  const recovery = createRecoveryController(pi, herdr, interactive);
   registerContextHook(pi);
 
   const tool: ToolDefinition<typeof AskUserParamsSchema> = {
@@ -182,7 +188,7 @@ export default function registerAskUserExtension(pi: ExtensionAPI): void {
     parameters: AskUserParamsSchema,
     executionMode: "sequential",
     outputSchema: buildOutputSchema(),
-    async execute(toolCallId, params, _signal, _onUpdate, ctx) {
+    async execute(toolCallId, params, signal, _onUpdate, ctx) {
       const route = computeRoute(process.env as Record<string, string | undefined>, {
         cwd: ctx.cwd,
         mode: ctx.mode,
@@ -219,6 +225,7 @@ export default function registerAskUserExtension(pi: ExtensionAPI): void {
           // waiting_user (M-06-2).
           if (ctx.mode === "tui" || ctx.mode === "rpc") {
             recovery.onInteractiveQuestion(ctx, route, incoming.question);
+            return runInteractiveQuestion(pi, herdr, interactive, ctx, route, incoming.question, signal);
           }
           const terminate = ctx.mode === "print" || ctx.mode === "json";
           return buildToolResult({
@@ -276,6 +283,7 @@ export default function registerAskUserExtension(pi: ExtensionAPI): void {
         }
         if (ctx.mode === "tui" || ctx.mode === "rpc") {
           recovery.onInteractiveQuestion(ctx, route, stored);
+          return runInteractiveQuestion(pi, herdr, interactive, ctx, route, stored, signal);
         }
         const terminate = ctx.mode === "print" || ctx.mode === "json";
         return buildToolResult({ status: "waiting_user", route, question: stored, terminate });
@@ -296,9 +304,10 @@ export default function registerAskUserExtension(pi: ExtensionAPI): void {
       }
 
       // Интерактивное ожидание tui/rpc: watcher каталога `resolutions/` и
-      // восстановление (RECOVERY); сам диалог достроит пакет MODES.
+      // диалог через `ctx.ui` (MODES).
       if (ctx.mode === "tui" || ctx.mode === "rpc") {
         recovery.onInteractiveQuestion(ctx, route, record, { importIfMissing: false });
+        return runInteractiveQuestion(pi, herdr, interactive, ctx, route, record, signal);
       }
 
       // CORE-6: print/json немедленно возвращают waiting_user с terminate.
@@ -364,11 +373,15 @@ export default function registerAskUserExtension(pi: ExtensionAPI): void {
       if (outcome.kind === "error") {
         return buildToolResult({ status: "error", route, reason: outcome.message });
       }
-      if (outcome.kind === "answered") {
+      // При активном `execute()` исход доставляет его продолжение; иначе отзыв
+      // проектируется здесь, а blocked снимается по H-04 без активного execute.
+      if (interactive.hasActiveWait(questionId, route.stateDir)) {
+        interactive.tryResolveExternal(questionId, route.stateDir, outcome.resolution);
+      } else if (outcome.kind === "answered") {
         pi.appendEntry("ask_user.withdrawn", withdrawnEntryData(route, outcome.question, outcome.resolution));
+        interactive.setWaitingVisible(false);
+        herdr.onQuestionResolved(questionId, route.mode, false, () => {});
       }
-      // Отзыв разрешает вопрос: в tui снятие blocked по H-04 (без активного execute — отложено).
-      herdr.onQuestionResolved(questionId, route.mode, false, () => {});
       const status: ResultStatus = outcome.kind === "already_answered" ? "already_answered" : "withdrawn";
       return buildToolResult({ status, route, question: outcome.question, resolution: outcome.resolution });
     },
@@ -401,12 +414,16 @@ export default function registerAskUserExtension(pi: ExtensionAPI): void {
 
   pi.registerCommand("ask-user", {
     description:
-      "Ответ и отзыв вопроса: /ask-user answer <question_id> --option <id>|--text <текст>, /ask-user withdraw <question_id> [причина]",
+      "Ответ, отзыв и повторное открытие вопроса: /ask-user open | answer <question_id> --option <id>|--text <текст> | withdraw <question_id> [причина]",
     handler: async (args, ctx) => {
       const route = routeFromContext(ctx);
       const parsed = parseCommandArgs(args);
       if (!parsed.ok) {
         ctx.ui.notify(`ask-user: error — ${parsed.error}`, "error");
+        return;
+      }
+      if (parsed.sub === "open") {
+        interactive.openCurrentQuestion(ctx);
         return;
       }
       const idError = validateQuestionId(parsed.questionId, "question_id");
@@ -432,26 +449,40 @@ export default function registerAskUserExtension(pi: ExtensionAPI): void {
       );
 
       let decision: DecisionProjection | null = null;
-      if (outcome.kind === "answered") {
-        if (outcome.resolution.kind === "answer") {
-          pi.appendEntry("ask_user.answer", answerEntryData(route, outcome.question, outcome.resolution));
-          decision = projectDecision(route.taskDir, outcome.resolution);
+
+      // Ответ/отзыв разрешают вопрос. При активном `execute()` его продолжение
+      // выполняет проекцию и немедленно снимает blocked (H-04); иначе проекция
+      // выполняется здесь, а без активного execute ответ доставляется одним
+      // `pi.sendMessage(..., {triggerTurn:true})`.
+      if (outcome.kind !== "error") {
+        if (interactive.hasActiveWait(parsed.questionId, route.stateDir)) {
+          interactive.tryResolveExternal(parsed.questionId, route.stateDir, outcome.resolution);
         } else {
-          pi.appendEntry("ask_user.withdrawn", withdrawnEntryData(route, outcome.question, outcome.resolution));
+          if (outcome.kind === "answered") {
+            if (outcome.resolution.kind === "answer") {
+              pi.appendEntry("ask_user.answer", answerEntryData(route, outcome.question, outcome.resolution));
+              decision = projectDecision(route.taskDir, outcome.resolution);
+            } else {
+              pi.appendEntry("ask_user.withdrawn", withdrawnEntryData(route, outcome.question, outcome.resolution));
+            }
+          }
+          interactive.setWaitingVisible(false);
+          const deliver =
+            outcome.kind === "answered" && outcome.resolution.kind === "answer"
+              ? () => deliverAnswerMessage(pi, outcome.question, outcome.resolution)
+              : () => {};
+          herdr.onQuestionResolved(parsed.questionId, route.mode, false, deliver);
         }
       }
 
-      // Ответ/отзыв разрешают вопрос: в tui снятие blocked по H-04. Без активного
-      // `execute()` ответ доставляется одним `pi.sendMessage(..., {triggerTurn:true})`.
-      if (outcome.kind !== "error") {
-        const deliver =
-          outcome.kind === "answered" && outcome.resolution.kind === "answer"
-            ? () => deliverAnswerMessage(pi, outcome.question, outcome.resolution)
-            : () => {};
-        herdr.onQuestionResolved(parsed.questionId, route.mode, false, deliver);
-      }
-
       ctx.ui.notify(commandNotifyText(outcome, decision), outcome.kind === "error" ? "error" : "info");
+    },
+  });
+
+  pi.registerShortcut("ctrl+g", {
+    description: "Открыть ожидающий вопрос ask_user",
+    handler: (ctx) => {
+      interactive.openCurrentQuestion(ctx);
     },
   });
 }
