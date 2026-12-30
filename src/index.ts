@@ -23,6 +23,7 @@ import {
   type ResultStatus,
 } from "./format.js";
 import { createHerdrBlockedController } from "./herdr.js";
+import { createGuardSessionController } from "./guard-session.js";
 import { computeIdempotencyKey } from "./idempotency.js";
 import { createInteractiveController, runInteractiveQuestion } from "./interactive.js";
 import { questionEntryData } from "./project.js";
@@ -179,7 +180,8 @@ export { normalizeFreeAnswerPaste, openTuiQuestion } from "./ui-tui.js";
 
 export default function registerAskUserExtension(pi: ExtensionAPI): void {
   const herdr = createHerdrBlockedController(pi, PACKAGE_DIR);
-  const interactive = createInteractiveController(pi, herdr);
+  const guardSession = createGuardSessionController(pi);
+  const interactive = createInteractiveController(pi, herdr, guardSession);
   const recovery = createRecoveryController(pi, herdr, interactive);
   registerContextHook(pi);
 

@@ -106,6 +106,7 @@ export function createRecoveryController(
   herdr: HerdrBlockedController,
   interactive: InteractiveController,
 ): RecoveryController {
+  const guardSession = interactive.guardSession;
   let watcher: ResolutionWatcher | null = null;
   let watchingQuestionId: string | null = null;
   let watchingStateDir: string | null = null;
@@ -166,6 +167,17 @@ export function createRecoveryController(
     // Активная ветвь без вопроса: запись, решение и продолжение откладываются
     // до возврата в ветвь вопроса (A-02).
     pendingProjections.set(question.question_id, { route, question, resolution, hadActiveExecute: effectiveHadActiveExecute });
+    // Durable-исход уже разрешил вопрос: overlay и guard не ждут возврата в
+    // ветвь. Продолжение модели будет доставлено позже из completeProjection.
+    guardSession.finalizeResolvedQuestion({
+      herdr,
+      controller: interactive,
+      route,
+      question,
+      resolution,
+      hadActiveExecute: true,
+      sendContinuation: () => {},
+    });
     return null;
   }
 
@@ -189,38 +201,32 @@ export function createRecoveryController(
         }
       }
       decision = projectDecision(route.taskDir, resolution);
-
-      if (hadActiveExecute) {
-        // Ответ уже доставлен результатом ожидающего `execute()`.
-        herdr.onQuestionResolved(question.question_id, route.mode, true, () => {});
-      } else if (!branch.some((entry) => isDeliveryMarker(entry, resolution.resolution_id))) {
-        // В tui доставка и снятие blocked идут через слой HERDR-PKG; в rpc
-        // blocked нет, поэтому ответ доставляется напрямую одним sendMessage.
-        // В print/json ответ доставляется результатом повторного вызова (S-05).
-        if (route.mode === "tui") {
-          herdr.onQuestionResolved(question.question_id, route.mode, false, () =>
-            deliverAnswerMessage(pi, question, resolution),
-          );
-        } else if (route.mode === "rpc") {
-          deliverAnswerMessage(pi, question, resolution);
-        }
-      } else {
-        // Ответ уже доставлен в прежнем процессе: повторная отправка не нужна,
-        // а blocked снимается немедленно (продолжения нет).
-        herdr.onQuestionResolved(question.question_id, route.mode, true, () => {});
+    } else if (!branch.some((entry) => isWithdrawnEntry(entry, resolution.resolution_id))) {
+      try {
+        pi.appendEntry("ask_user.withdrawn", withdrawnEntryData(route, question, resolution));
+      } catch {
+        // Запись отзыва повторится при следующем восстановлении.
       }
-    } else {
-      if (!branch.some((entry) => isWithdrawnEntry(entry, resolution.resolution_id))) {
-        try {
-          pi.appendEntry("ask_user.withdrawn", withdrawnEntryData(route, question, resolution));
-        } catch {
-          // Запись отзыва повторится при следующем восстановлении.
-        }
-      }
-      herdr.onQuestionResolved(question.question_id, route.mode, hadActiveExecute ? true : false, () => {});
     }
 
-    interactive.closeQuestion(question.question_id);
+    const shouldDeliver =
+      resolution.kind === "answer" &&
+      !hadActiveExecute &&
+      !branch.some((entry) => isDeliveryMarker(entry, resolution.resolution_id)) &&
+      (route.mode === "tui" || route.mode === "rpc");
+    const deliver = shouldDeliver ? () => deliverAnswerMessage(pi, question, resolution) : () => {};
+    const finalizedNow = guardSession.finalizeResolvedQuestion({
+      herdr,
+      controller: interactive,
+      route,
+      question,
+      resolution,
+      hadActiveExecute,
+      sendContinuation: deliver,
+    });
+    // Если guard уже снят при отложенной проекции, HerdrBlockedController не
+    // вызывается повторно; доставка при возврате в ветвь всё равно обязательна.
+    if (!finalizedNow && shouldDeliver) deliver();
     pendingProjections.delete(question.question_id);
     return decision;
   }
