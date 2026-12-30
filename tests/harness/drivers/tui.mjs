@@ -19,11 +19,42 @@ export function createStubComponent(lines = []) {
   };
 }
 
-/** Двойник темы (минимальный: токены не нужны для проверок контракта). */
+/**
+ * Escape-маркеры токенов темы в двойнике: реальные последовательности ANSI
+ * нулевой видимой ширины, различимые по коду цвета.
+ */
+export const THEME_MARKERS = {
+  border: { open: "\u001b[38;5;246m", close: "\u001b[39m" },
+  dim: { open: "\u001b[2m", close: "\u001b[22m" },
+};
+
+/** Убирает маркировку токенов темы, оставляя видимый текст. */
+export function stripThemeMarks(text) {
+  let out = text;
+  for (const { open, close } of Object.values(THEME_MARKERS)) {
+    out = out.split(open).join("").split(close).join("");
+  }
+  return out;
+}
+
+/**
+ * Двойник темы: `fg(token, text)` помечает текст escape-последовательностями
+ * из `THEME_MARKERS` (для `border`/`dim`) и записывает вызовы в `painted`.
+ * Остальные токены пропускаются без изменений, чтобы существующие проверки
+ * контракта не зависели от раскраски.
+ */
 export function createThemeDouble() {
+  const painted = [];
   return {
     name: "harness-theme",
     colors: {},
+    painted,
+    fg(token, text) {
+      painted.push({ token, text });
+      const marker = THEME_MARKERS[token];
+      if (!marker) return text;
+      return `${marker.open}${text}${marker.close}`;
+    },
   };
 }
 

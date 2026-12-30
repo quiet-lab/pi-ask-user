@@ -20,7 +20,7 @@ import { loadBuiltExtension } from "../drivers/loader.mjs";
 import { ROOT } from "../drivers/paths.mjs";
 import { createRpcUiDouble } from "../drivers/rpc.mjs";
 import { createSessionDouble } from "../drivers/session.mjs";
-import { createTuiDouble, createTuiUiDouble } from "../drivers/tui.mjs";
+import { createTuiDouble, createTuiUiDouble, stripThemeMarks } from "../drivers/tui.mjs";
 
 const { defaultExport } = await loadBuiltExtension(ROOT);
 
@@ -73,6 +73,16 @@ function validParams(overrides = {}) {
 }
 
 /** Запускает TUI-вопрос и дожидается создания overlay. */
+/**
+ * Текст между боковыми сторонами рамки (M-08): строка содержимого начинается
+ * левой стороной `│` и заканчивается правой стороной с тенью `│░`.
+ */
+function insideFrame(line) {
+  const plain = stripThemeMarks(line);
+  if (!plain.startsWith("│") || !plain.endsWith("│░")) return null;
+  return plain.slice(1, -3);
+}
+
 async function openTui(stateDir, params = validParams(), options = {}) {
   const cwd = tempDir("cwd-");
   const env = createTuiDouble({ width: options.width ?? 80, height: options.height ?? 40 });
@@ -174,8 +184,13 @@ test("M-01-1 (tui): клавиши выбора ↑/↓, j/k и цифры", asy
   await withEnv({ PI_ASK_USER_STATE_DIR: stateDir }, async () => {
     const { env, invoke } = await openTui(stateDir, validParams());
 
-    const markerFor = (line) => line.startsWith("→ ");
-    const optionsLines = () => env.buffer().filter((line) => /^(→ |  )\d\. /.test(line));
+    // Строки вариантов ищутся внутри рамки; маркер выбора стоит в начале строки варианта.
+    const markerFor = (inner) => inner.startsWith("→ ");
+    const optionsLines = () =>
+      env
+        .buffer()
+        .map(insideFrame)
+        .filter((inner) => inner !== null && /^(→ |  )\d\. /.test(inner));
 
     // Начальный выбор — первый вариант.
     assert.equal(optionsLines().filter(markerFor).length, 1);
