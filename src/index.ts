@@ -168,6 +168,15 @@ function routeFromContext(ctx: ExtensionContext): Route {
  * события Herdr; CORE реализует контур: валидацию, маршрут, outbox, claim под
  * `flock` и пакетный `waiting_user`.
  */
+export { createInputGuardClient, InputGuardError } from "./input-guard.js";
+export {
+  computeGuardId,
+  computeInputGuardSocketEndpoint,
+  computeScopeKey,
+  isInputGuardAvailable,
+} from "./input-guard.js";
+export { normalizeFreeAnswerPaste, openTuiQuestion } from "./ui-tui.js";
+
 export default function registerAskUserExtension(pi: ExtensionAPI): void {
   const herdr = createHerdrBlockedController(pi, PACKAGE_DIR);
   const interactive = createInteractiveController(pi, herdr);

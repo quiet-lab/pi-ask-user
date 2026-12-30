@@ -45,8 +45,35 @@ export interface TuiSession {
 }
 
 interface TuiCallbacks {
-  onAnswer(payload: AcceptPayload): void;
+  onAnswer(payload: TuiAnswerPayload): void | Promise<unknown>;
   onError(message: string): void;
+}
+
+/** Полезная нагрузка, которую TUI передаёт в общий контур acceptAnswer. */
+export type TuiAnswerPayload = AcceptPayload;
+
+/**
+ * Нормализует управляющие символы paste без trim и без специального разбора
+ * ANSI: ESC удаляется как C0, а его печатный хвост остаётся частью ответа.
+ */
+export function normalizeFreeAnswerPaste(raw: string): string {
+  const codePoints = Array.from(raw);
+  let normalized = "";
+  for (let index = 0; index < codePoints.length; index += 1) {
+    const char = codePoints[index];
+    const code = char.codePointAt(0)!;
+    if (char === "\r") {
+      if (codePoints[index + 1] === "\n") index += 1;
+      normalized += " ";
+    } else if (char === "\n" || char === "\t" || char === "\u2028" || char === "\u2029") {
+      normalized += " ";
+    } else if (code <= 0x1f || code === 0x7f || (code >= 0x80 && code <= 0x9f)) {
+      continue;
+    } else {
+      normalized += char;
+    }
+  }
+  return normalized;
 }
 
 /** Число видимых строк прокручиваемого контекста. */
@@ -96,6 +123,9 @@ class AskUserTuiComponent implements Component, Focusable {
   private selected = 0;
   private contextScroll = 0;
   private editorText = "";
+  private submitting = false;
+  private submitError: string | null = null;
+  private pasteBuffer: string | null = null;
   private lastWidth = 80;
   private overlayHandle: OverlayHandle | null = null;
   private readonly questionId: string;
@@ -115,6 +145,16 @@ class AskUserTuiComponent implements Component, Focusable {
   }
 
   invalidate(): void {}
+
+  /** Сбрасывает недописанный paste при смене режима или закрытии overlay. */
+  clearPasteBuffer(): void {
+    this.pasteBuffer = null;
+  }
+
+  private insertNormalizedPaste(text: string): void {
+    const normalized = normalizeFreeAnswerPaste(text);
+    this.editorText += this.editorText.length === 0 ? normalized.trim() : normalized;
+  }
 
   render(width: number): string[] {
     this.lastWidth = Math.max(1, width);
@@ -143,6 +183,39 @@ class AskUserTuiComponent implements Component, Focusable {
   }
 
   private handleOptionsInput(data: string): void {
+    // В режиме вариантов тело paste игнорируется, но его маркеры и предел
+    // размера обрабатываются так же, чтобы закрывающий маркер не стал вводом.
+    if (this.pasteBuffer !== null) {
+      const closing = data.indexOf("\x1b[201~");
+      if (closing >= 0) {
+        this.pasteBuffer = null;
+        this.handleOptionsInput(data.slice(closing + 6));
+      } else if (
+        data === "\r" ||
+        data === "\x03" ||
+        data.startsWith("\x1b") ||
+        this.pasteBuffer.length + data.length > 1024 * 1024
+      ) {
+        this.pasteBuffer = null;
+        if (data === "\r" || data === "\x03" || data.startsWith("\x1b")) this.handleOptionsInput(data);
+      } else {
+        this.pasteBuffer += data;
+      }
+      return;
+    }
+    const opening = data.indexOf("\x1b[200~");
+    if (opening >= 0) {
+      this.handleOptionsInput(data.slice(0, opening));
+      const rest = data.slice(opening + 6);
+      if (rest === "\r" || rest === "\x03" || rest.startsWith("\x1b")) {
+        this.handleOptionsInput(rest);
+        return;
+      }
+      this.pasteBuffer = "";
+      this.handleOptionsInput(rest);
+      return;
+    }
+
     const total = this.question.options.length + 1; // варианты + свободный ответ
 
     if (matchesKey(data, "up") || data === "k") {
@@ -162,17 +235,29 @@ class AskUserTuiComponent implements Component, Focusable {
       return;
     }
     if (matchesKey(data, "enter")) {
+      if (this.submitting) return;
       if (this.selected === this.question.options.length) {
         this.mode = "editor";
         this.editorText = "";
+        this.pasteBuffer = null;
         return;
       }
       const option = this.question.options[this.selected];
-      this.callbacks.onAnswer({ kind: "option", optionId: option.id });
+      this.submitting = true;
+      this.submitError = null;
+      void Promise.resolve()
+        .then(() => this.callbacks.onAnswer({ kind: "option", optionId: option.id }))
+        .catch((error) => {
+          this.submitError = error instanceof Error ? error.message : String(error);
+        })
+        .finally(() => {
+          this.submitting = false;
+        });
       return;
     }
     if (matchesKey(data, "escape")) {
       // Escape в основном окне: скрыть overlay без done(null) (M-02-2).
+      this.pasteBuffer = null;
       this.overlayHandle?.setHidden(true);
       return;
     }
@@ -186,14 +271,60 @@ class AskUserTuiComponent implements Component, Focusable {
   }
 
   private handleEditorInput(data: string): void {
+    // Сначала собирается исходный текст paste; trim и нормализация выполняются
+    // только при закрывающем маркере, unsafe chunk или переполнении.
+    if (this.pasteBuffer !== null) {
+      const closing = data.indexOf("\x1b[201~");
+      if (closing >= 0) {
+        this.insertNormalizedPaste(this.pasteBuffer + data.slice(0, closing));
+        this.pasteBuffer = null;
+        this.handleEditorInput(data.slice(closing + 6));
+      } else if (data === "\r" || data === "\x03" || data.startsWith("\x1b")) {
+        this.insertNormalizedPaste(this.pasteBuffer);
+        this.pasteBuffer = null;
+        this.handleEditorInput(data);
+      } else {
+        this.pasteBuffer += data;
+        if (this.pasteBuffer.length > 1024 * 1024) {
+          this.insertNormalizedPaste(this.pasteBuffer);
+          this.pasteBuffer = null;
+        }
+      }
+      return;
+    }
+    const opening = data.indexOf("\x1b[200~");
+    if (opening >= 0) {
+      this.handleEditorInput(data.slice(0, opening));
+      const rest = data.slice(opening + 6);
+      if (rest === "\r" || rest === "\x03" || rest.startsWith("\x1b")) {
+        this.handleEditorInput(rest);
+        return;
+      }
+      this.pasteBuffer = "";
+      this.handleEditorInput(rest);
+      return;
+    }
+
     if (matchesKey(data, "escape")) {
       // Escape в редакторе: возврат к вариантам (M-02-1).
       this.mode = "options";
+      this.pasteBuffer = null;
       return;
     }
     if (matchesKey(data, "enter")) {
+      if (this.submitting) return;
       if (this.editorText.trim().length > 0) {
-        this.callbacks.onAnswer({ kind: "free", text: this.editorText });
+        const payload: AcceptPayload = { kind: "free", text: this.editorText.trim() };
+        this.submitting = true;
+        this.submitError = null;
+        void Promise.resolve()
+          .then(() => this.callbacks.onAnswer(payload))
+          .catch((error) => {
+            this.submitError = error instanceof Error ? error.message : String(error);
+          })
+          .finally(() => {
+            this.submitting = false;
+          });
       }
       // Пустой ответ не принимается: Editor остаётся открытым (M-01-5).
       return;
@@ -268,6 +399,7 @@ class AskUserTuiComponent implements Component, Focusable {
     } else {
       push("↑/↓ — выбор, Enter — подтвердить, Escape — скрыть");
     }
+    if (this.submitError !== null) push(`не сохранено: ${this.submitError}`);
 
     return this.frame(lines, width);
   }
@@ -322,7 +454,16 @@ function normalizeDone(result: unknown): TuiOutcome {
  * Открывает TUI-overlay вопроса и возвращает сессию с исходом и управлением
  * видимостью. `done` компонента разрешает `ctx.ui.custom(...)`.
  */
-export function openTuiQuestion(ctx: ExtensionContext, record: QuestionRecord): TuiSession {
+export function openTuiQuestion(
+  ctx: ExtensionContext,
+  record: QuestionRecord,
+  opts?: {
+    onSubmitAnswer?: (
+      payload: TuiAnswerPayload,
+      closeOverlay: (value: TuiOutcome) => void,
+    ) => void | Promise<void>;
+  },
+): TuiSession {
   let finish: ((outcome: TuiOutcome) => void) | null = null;
   let doneFn: ((result: TuiOutcome) => void) | null = null;
   let component: AskUserTuiComponent | null = null;
@@ -339,13 +480,22 @@ export function openTuiQuestion(ctx: ExtensionContext, record: QuestionRecord): 
     finish?.(value);
   }
 
+  function closeOverlay(value: TuiOutcome): void {
+    if (finished) return;
+    component?.clearPasteBuffer();
+    doneFn?.(value);
+    finishOutcome(value);
+  }
+
   const customPromise = ctx.ui.custom<TuiOutcome>(
     (_tui, theme, _keybindings, done) => {
       doneFn = done;
       component = new AskUserTuiComponent(
         record,
         {
-          onAnswer: (payload) => done({ kind: "answer", payload }),
+          onAnswer: opts?.onSubmitAnswer
+            ? (payload) => opts.onSubmitAnswer!(payload, closeOverlay)
+            : (payload) => done({ kind: "answer", payload }),
           onError: (message) => done({ kind: "error", message }),
         },
         theme,
@@ -366,17 +516,20 @@ export function openTuiQuestion(ctx: ExtensionContext, record: QuestionRecord): 
   );
 
   customPromise
-    .then((result) => finishOutcome(normalizeDone(result)))
+    .then((result) => {
+      component?.clearPasteBuffer();
+      finishOutcome(normalizeDone(result));
+    })
     .catch((error) => finishOutcome({ kind: "error", message: (error as Error).message }));
 
   return {
     outcome,
     close(value) {
       if (finished) return;
-      doneFn?.(value);
-      finishOutcome(value);
+      closeOverlay(value);
     },
     setVisible(visible) {
+      if (!visible) component?.clearPasteBuffer();
       if (!handle) return;
       handle.setHidden(!visible);
       if (visible) handle.focus();
