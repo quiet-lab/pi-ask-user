@@ -120,7 +120,7 @@
 
 ## 6. Парные изменения Herdr и duty
 
-- [ ] 6.1 В Herdr реализовать `InputOrigin` без `Default` с `ActorInternal` и
+- [x] 6.1 В Herdr реализовать `InputOrigin` без `Default` с `ActorInternal` и
   `SyntheticForce`, `SyntheticInputGate`, предикат по `(closed, write_epoch)`,
   все точки фильтрации Unix и физическую линеаризацию единственного
   `O_NONBLOCK write(2)` в `unix.rs:1233`; control-барьеры под `guard_store` +
@@ -128,7 +128,7 @@
   `input_guard_active`/`input_guard_cancelled_inflight` и неизменный
   `ErrorBody {code,message}`. Выполнить инвентарь путей записи и тесты
   `AIG-1`…`AIG-3`, `AIG-8` из §12.2 финального проекта, включая `cargo test`.
-- [ ] 6.2 В Herdr реализовать пять `pane.input_guard.*`, три состояния guard,
+- [x] 6.2 В Herdr реализовать пять `pane.input_guard.*`, три состояния guard,
   общий `guard_id`, tombstones/release-intent, per-attempt `question_tokens`,
   implicit-adopt, политику `reconcile_stale`, `deny_unknown_fields` без
   публичного `force`, `server_force_clear` для операторского clear, inline
@@ -136,7 +136,7 @@
   integration v11 с `pi.sendMessage` в idle и persisted ack по JSONL; прогнать
   контракты `AIG-4`…`AIG-7`, `[H-09-4]`, тесты §12.2–12.3 и
   `openspec validate herdr-input-guard-outbox --strict` в Herdr.
-- [ ] 6.3 В `duty` реализовать `herdr_prompt.py` с read-only capability probe,
+- [x] 6.3 В `duty` реализовать `herdr_prompt.py` с read-only capability probe,
   стабильным `delivery_id`, sticky `structured_attempted`, durable enqueue без
   legacy fallback после начала structured-попытки, per-parent lock и retry
   owner; обработать guard/blocked в `nudge`/`cmd_start`, запреты force и guard
@@ -177,7 +177,7 @@
   полную защиту без зависимости от integration, отсутствие дублей/потерь,
   `PROTOCOL_VERSION=22` и прежние wire fixtures; затем повторить
   `openspec validate pi-ask-user-dialog-ui --strict` с 0 errors/0 warnings.
-- [ ] 8.3 Выполнить независимое ревью изменения по правилам проекта и
+- [x] 8.3 Выполнить независимое ревью изменения по правилам проекта и
   исправить блокирующие находки; повторить проверки 7.2 и необходимые живые
   приёмки после правок, записав результаты в итоговый отчёт реализации.
 
