@@ -14,7 +14,15 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { installClockDoubles } from "../drivers/clocks.mjs";
 import { startGuardMock } from "../drivers/herdr-guard.mjs";
-import { createGuardRig, createSession, settle, until, validParams, withEnv } from "../drivers/guard-rig.mjs";
+import {
+  assertNoWideRelease,
+  createGuardRig,
+  createSession,
+  settle,
+  until,
+  validParams,
+  withEnv,
+} from "../drivers/guard-rig.mjs";
 
 const PANE = "%1";
 
@@ -27,6 +35,9 @@ async function withMock(fn) {
   try {
     return await fn(mock);
   } finally {
+    // Ошибка пакета не должна проходить зелёной: ни один release не снимает
+    // сразу все вопросы панели.
+    assertNoWideRelease(mock);
     await mock.close();
   }
 }

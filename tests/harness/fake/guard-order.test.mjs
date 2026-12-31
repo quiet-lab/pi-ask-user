@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { startGuardMock } from "../drivers/herdr-guard.mjs";
 import {
+  assertNoWideRelease,
   createGuardRig,
   createSession,
   runCommand,
@@ -34,6 +35,9 @@ async function withMock(fn) {
   try {
     return await fn(mock);
   } finally {
+    // Ошибка пакета не должна проходить зелёной: ни один release не снимает
+    // сразу все вопросы панели.
+    assertNoWideRelease(mock);
     await mock.close();
   }
 }

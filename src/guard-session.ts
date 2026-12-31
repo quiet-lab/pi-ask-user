@@ -24,6 +24,16 @@ interface PendingRelease {
   staleChecked: boolean;
 }
 
+/**
+ * Исход попытки снятия guard:
+ * - `released` — гейт действительно открыт/запись снята (успех сервера или S1);
+ * - `pending` — запись сохранена до следующей волны `turn_start`/`agent_end`;
+ * - `rejected` — терминальный отказ без повтора (S2/S4-нерешён/S5, отклонённый
+ *   сервером `release`, неповторяемая ошибка);
+ * - `invalidated` — попытка прошлого поколения сессии, RPC не отправлялся.
+ */
+type ReleaseOutcome = "released" | "pending" | "rejected" | "invalidated";
+
 interface FinalizeArgs {
   herdr: HerdrBlockedController;
   controller: InteractiveController;
@@ -94,6 +104,10 @@ export function createGuardSessionController(pi: ExtensionAPI): GuardSessionCont
   const finalizedResolutions = new Set<string>();
   const protectionModes = new Map<string, ProtectionMode>();
   const protectionListeners = new Set<(questionId: string, mode: ProtectionMode) => void>();
+  // Фоновые fail-open попытки: `question_id → токен попытки`. Нужны, чтобы
+  // индикация «изоляция не подтверждена» перешла в «без изоляции Herdr» и после
+  // успешного повтора волной `turn_start`/`agent_end` (§6.3.3 п. 2, шаг 3).
+  const failOpenAttempts = new Map<string, string>();
   let sessionEpoch = 0;
   // Поколение отложенных release: инвалидируется на `session_shutdown` и на
   // `session_start`, чтобы поздний отказ RPC прошлого поколения не вернул
@@ -139,12 +153,31 @@ export function createGuardSessionController(pi: ExtensionAPI): GuardSessionCont
     // Отказ RPC, начатого в прошлом поколении сессии, не сохраняется:
     // `session_start` уже инвалидировал отложенные release этого поколения.
     if (epoch !== sessionEpoch || generation !== releaseGeneration) return entry;
+    // Поздний отказ уже отправленного `release` устаревшей попытки не создаёт
+    // запись после того, как выдан токен новой попытки (B3): повтор всё равно
+    // был бы отвергнут сервером по per-attempt токену.
+    const currentToken = questionTokens.get(questionId);
+    if (questionToken !== null && currentToken !== undefined && currentToken !== questionToken) {
+      return entry;
+    }
     pendingReleases.set(questionId, entry);
     return entry;
   }
 
   function isPendingAttempt(questionId: string, questionToken: string | null): boolean {
     return pendingReleases.get(questionId)?.questionToken === questionToken;
+  }
+
+  /**
+   * Успешное снятие guard: если это была фоновая fail-open попытка с ещё
+   * актуальным токеном, индикация переходит в «без изоляции Herdr».
+   */
+  function noteReleased(questionId: string, questionToken: string | null): void {
+    const token = failOpenAttempts.get(questionId);
+    if (token === undefined || questionToken === null || token !== questionToken) return;
+    if (questionTokens.get(questionId) !== token) return;
+    failOpenAttempts.delete(questionId);
+    setProtectionMode(questionId, "unprotected");
   }
 
   async function readStatus(paneId: string): Promise<GuardStatusResult | null> {
@@ -163,32 +196,32 @@ export function createGuardSessionController(pi: ExtensionAPI): GuardSessionCont
     prior?: PendingRelease,
     epoch = sessionEpoch,
     generation = releaseGeneration,
-  ): Promise<void> {
+  ): Promise<ReleaseOutcome> {
     const paneId = route.paneId ?? inputGuard.paneId;
-    if (!paneId) return;
+    if (!paneId) return "invalidated";
     const status = await readStatus(paneId);
     if (!status) {
       // S6: следующая lifecycle-волна повторит и release, и сверку.
       const entry = savePending(route, questionId, releaseGuardId, releaseToken, prior, epoch, generation);
       entry.staleChecked = true;
-      return;
+      return "pending";
     }
     const guard = status.guard;
     if (!guard || !guard.active_questions.includes(questionId)) {
       // S1: цель уже достигнута.
       removePending(questionId, releaseToken);
-      return;
+      return "released";
     }
     const ownScope = computeScopeKey(route.stateDir);
     if (guard.scope_key !== ownScope || guard.guard_id !== releaseGuardId) {
       // S2: запись принадлежит другой области.
       removePending(questionId, releaseToken);
-      return;
+      return "rejected";
     }
     if (guard.state === "suspended_dead_owner") {
       // S3: единственный reconcile_stale на волну, без question_token.
       const entry = savePending(route, questionId, guard.guard_id, releaseToken, prior, epoch, generation);
-      if (entry.reconcileTried) return;
+      if (entry.reconcileTried) return "pending";
       entry.reconcileTried = true;
       try {
         const result = await inputGuard.release({
@@ -198,23 +231,31 @@ export function createGuardSessionController(pi: ExtensionAPI): GuardSessionCont
           owner_pid: process.pid,
           reconcile_stale: true,
         });
-        if (releaseSucceeded(result)) removePending(questionId, releaseToken);
+        if (releaseSucceeded(result)) {
+          removePending(questionId, releaseToken);
+          noteReleased(questionId, releaseToken);
+          return "released";
+        }
+        return "pending";
       } catch (error) {
-        if (!isRetryableReleaseError(error)) removePending(questionId, releaseToken);
+        if (!isRetryableReleaseError(error)) {
+          removePending(questionId, releaseToken);
+          return "rejected";
+        }
+        return "pending";
       }
-      return;
     }
     if (guard.owner_pid !== process.pid) {
       // S5: живой чужой владелец не трогается.
       removePending(questionId, releaseToken);
-      return;
+      return "rejected";
     }
 
     // S4: владелец текущий. Tokenless-release допустим только после durable
     // resolution; fail-open неразрешённого вопроса завершается терминально.
     if (readResolution(route.stateDir, questionId) === null) {
       removePending(questionId, releaseToken);
-      return;
+      return "rejected";
     }
     const entry = savePending(route, questionId, guard.guard_id, null, prior, epoch, generation);
     entry.staleChecked = true;
@@ -228,15 +269,22 @@ export function createGuardSessionController(pi: ExtensionAPI): GuardSessionCont
       if (releaseSucceeded(result)) {
         removePending(questionId, null);
         removePending(questionId, releaseToken);
+        noteReleased(questionId, releaseToken);
+        return "released";
       }
+      return "pending";
     } catch (error) {
       if (errorCode(error) === "input_guard_stale") {
         removePending(questionId, null);
         removePending(questionId, releaseToken);
         pi.events.emit("ask_user:guard_release_stale", { question_id: questionId });
-      } else if (!isRetryableReleaseError(error)) {
-        removePending(questionId, null);
+        return "rejected";
       }
+      if (!isRetryableReleaseError(error)) {
+        removePending(questionId, null);
+        return "rejected";
+      }
+      return "pending";
     }
   }
 
@@ -245,17 +293,17 @@ export function createGuardSessionController(pi: ExtensionAPI): GuardSessionCont
     questionId: string,
     questionToken: string | null,
     guardId = guardIdFor(route),
-  ): Promise<void> {
+  ): Promise<ReleaseOutcome> {
     const paneId = route.paneId ?? inputGuard.paneId;
     // Guard существует только в режиме `tui`: в rpc/print/json пакет не
     // открывает ни одного сетевого подключения ([M-09-7], §12.1 п. 8).
-    if (route.mode !== "tui" || !paneId || !inputGuard.available) return;
+    if (route.mode !== "tui" || !paneId || !inputGuard.available) return "invalidated";
     const epoch = sessionEpoch;
     const generation = releaseGeneration;
     let immediateRetries = 0;
     while (true) {
       // Попытка прошлого поколения сессии не отправляет новых release.
-      if (epoch !== sessionEpoch || generation !== releaseGeneration) return;
+      if (epoch !== sessionEpoch || generation !== releaseGeneration) return "invalidated";
       try {
         const result = await inputGuard.release({
           pane_id: paneId,
@@ -266,24 +314,24 @@ export function createGuardSessionController(pi: ExtensionAPI): GuardSessionCont
         });
         if (releaseSucceeded(result)) {
           removePending(questionId, questionToken);
-          return;
+          noteReleased(questionId, questionToken);
+          return "released";
         }
         savePending(route, questionId, guardId, questionToken, undefined, epoch, generation);
-        return;
+        return "pending";
       } catch (error) {
         const code = errorCode(error);
         if (code === "input_guard_stale" || code === "input_guard_owner_alive") {
           const previous = pendingReleases.get(questionId);
-          if (previous?.staleChecked) return;
-          await releaseAfterStatus(route, questionId, guardId, questionToken, previous, epoch, generation);
-          return;
+          if (previous?.staleChecked) return "pending";
+          return await releaseAfterStatus(route, questionId, guardId, questionToken, previous, epoch, generation);
         }
         if (!isRetryableReleaseError(error)) {
           removePending(questionId, questionToken);
-          return;
+          return "rejected";
         }
         savePending(route, questionId, guardId, questionToken, undefined, epoch, generation);
-        if (immediateRetries >= 2 || !isPendingAttempt(questionId, questionToken)) return;
+        if (immediateRetries >= 2 || !isPendingAttempt(questionId, questionToken)) return "pending";
         immediateRetries += 1;
         // Перед каждым повтором проверяем, что B3 не удалил запись.
       }
@@ -303,14 +351,23 @@ export function createGuardSessionController(pi: ExtensionAPI): GuardSessionCont
     route: Route,
     questionId: string,
     statusGuard: NonNullable<GuardStatusResult["guard"]>,
+    epoch = sessionEpoch,
+    generation = releaseGeneration,
   ): Promise<void> {
     const paneId = route.paneId ?? inputGuard.paneId;
     if (!paneId) return;
+    // R3: живой чужой владелец не трогается, запись не создаётся.
     if (statusGuard.state === "active" && statusGuard.owner_pid !== process.pid) return;
     const reconcileStale = statusGuard.state === "suspended_dead_owner";
     const token = reconcileStale ? null : (questionTokens.get(questionId) ?? null);
+    const ownScope = computeScopeKey(route.stateDir);
+    const keepForNextWave = (guardId: string): void => {
+      // §6.3.3 п. 8: неотменённые разрешённые вопросы снимаются фоновым остатком
+      // и следующей волной `turn_start`/`agent_end` (правила S1–S6).
+      savePending(route, questionId, guardId, token, undefined, epoch, generation);
+    };
     try {
-      await inputGuard.release({
+      const result = await inputGuard.release({
         pane_id: paneId,
         question_id: questionId,
         guard_id: statusGuard.guard_id,
@@ -318,30 +375,45 @@ export function createGuardSessionController(pi: ExtensionAPI): GuardSessionCont
         ...(reconcileStale ? { reconcile_stale: true } : {}),
         ...(token !== null ? { question_token: token } : {}),
       });
+      if (releaseSucceeded(result)) removePending(questionId, token);
+      else keepForNextWave(statusGuard.guard_id);
+      return;
     } catch (error) {
       const code = errorCode(error);
-      if (code !== "input_guard_owner_alive" && code !== "input_guard_stale") return;
-      // C-B3: после первой ошибки делается ровно одна новая сверка владельца.
-      const fresh = await readStatus(paneId);
-      const guard = fresh?.guard;
-      if (!guard || guard.scope_key !== computeScopeKey(route.stateDir)) return;
-      if (!guard.active_questions.includes(questionId)) return;
-      if (guard.state === "active" && guard.owner_pid === process.pid) {
-        await inputGuard.release({
-          pane_id: paneId,
-          question_id: questionId,
-          guard_id: guard.guard_id,
-          owner_pid: process.pid,
-        }).catch(() => {});
-      } else if (guard.state === "suspended_dead_owner") {
-        await inputGuard.release({
-          pane_id: paneId,
-          question_id: questionId,
-          guard_id: guard.guard_id,
-          owner_pid: process.pid,
-          reconcile_stale: true,
-        }).catch(() => {});
+      if (code !== "input_guard_owner_alive" && code !== "input_guard_stale") {
+        // Сетевая/таймаут/`input_guard_persistence_error` ошибка — запись
+        // сохраняется до следующей волны; неповторяемая — терминальна.
+        if (isRetryableReleaseError(error)) keepForNextWave(statusGuard.guard_id);
+        else removePending(questionId, token);
+        return;
       }
+    }
+    // C-B3: после первой ошибки делается ровно одна новая сверка владельца.
+    const fresh = await readStatus(paneId);
+    if (!fresh) {
+      // S6: `status` недоступен — запись сохраняется до следующей волны.
+      keepForNextWave(statusGuard.guard_id);
+      return;
+    }
+    const guard = fresh.guard;
+    // S1 (вопроса уже нет) и S2 (чужая область) — терминально, без повторов.
+    if (!guard || guard.scope_key !== ownScope) return;
+    if (!guard.active_questions.includes(questionId)) return;
+    // S5: живой чужой владелец не трогается.
+    if (guard.state === "active" && guard.owner_pid !== process.pid) return;
+    try {
+      const result = await inputGuard.release({
+        pane_id: paneId,
+        question_id: questionId,
+        guard_id: guard.guard_id,
+        owner_pid: process.pid,
+        ...(guard.state === "suspended_dead_owner" ? { reconcile_stale: true } : {}),
+      });
+      if (releaseSucceeded(result)) removePending(questionId, token);
+      else keepForNextWave(guard.guard_id);
+    } catch (error) {
+      if (isRetryableReleaseError(error)) keepForNextWave(guard.guard_id);
+      else removePending(questionId, token);
     }
   }
 
@@ -355,6 +427,10 @@ export function createGuardSessionController(pi: ExtensionAPI): GuardSessionCont
     try {
       const paneId = route.paneId ?? inputGuard.paneId;
       if (route.mode === "tui" && inputGuard.available && paneId) {
+        // Бюджет ≤ 2 с (§6.3.3 п. 8) включает и сам `status`.
+        const startedAt = Date.now();
+        const epoch = sessionEpoch;
+        const generation = releaseGeneration;
         const status = await readStatus(paneId);
         const guard = status?.guard;
         const ownGuard = guard?.scope_key === computeScopeKey(route.stateDir) ? guard : null;
@@ -365,16 +441,29 @@ export function createGuardSessionController(pi: ExtensionAPI): GuardSessionCont
             ? ownGuard.active_questions.filter((qid) => !unresolvedQuestionIds.has(qid))
             : [];
           const acquireQueue = [...unresolvedQuestionIds];
-          const startedAt = Date.now();
           let releaseIndex = 0;
           let acquireIndex = 0;
           let delegated = false;
 
+          // Фоновый остаток защищён поколением: после `session_shutdown`/
+          // `session_start` он не отправляет ни одного RPC прошлого поколения
+          // (§6.3.3 п. 7–8).
+          const staleGeneration = (): boolean =>
+            epoch !== sessionEpoch || generation !== releaseGeneration;
+
           const runRest = async (): Promise<void> => {
             while (ownGuard && releaseIndex < releaseQueue.length) {
-              await releaseForReconcile(route, releaseQueue[releaseIndex++], ownGuard);
+              if (staleGeneration()) return;
+              await releaseForReconcile(
+                route,
+                releaseQueue[releaseIndex++],
+                ownGuard,
+                epoch,
+                generation,
+              );
             }
             while (acquireIndex < acquireQueue.length) {
+              if (staleGeneration()) return;
               const questionId = acquireQueue[acquireIndex++];
               const questionToken = randomUUID();
               questionTokens.set(questionId, questionToken);
@@ -387,6 +476,7 @@ export function createGuardSessionController(pi: ExtensionAPI): GuardSessionCont
                   owner_pid: process.pid,
                   question_token: questionToken,
                 });
+                if (staleGeneration()) return;
                 if (result.state === "active" && !result.already_released) {
                   pendingReleases.delete(questionId);
                   if (result.barrier_confirmed) setProtectionMode(questionId, "protected");
@@ -398,7 +488,7 @@ export function createGuardSessionController(pi: ExtensionAPI): GuardSessionCont
           };
 
           while (ownGuard && releaseIndex < releaseQueue.length) {
-            await releaseForReconcile(route, releaseQueue[releaseIndex++], ownGuard);
+            await releaseForReconcile(route, releaseQueue[releaseIndex++], ownGuard, epoch, generation);
             if (Date.now() - startedAt > 2000) {
               delegated = true;
               break;
@@ -448,6 +538,7 @@ export function createGuardSessionController(pi: ExtensionAPI): GuardSessionCont
     releaseGeneration += 1;
     pendingReleases.clear();
     questionTokens.clear();
+    failOpenAttempts.clear();
     await reconcileOnSessionStart(routeFromContext(ctx));
   });
 
@@ -456,6 +547,7 @@ export function createGuardSessionController(pi: ExtensionAPI): GuardSessionCont
     releaseGeneration += 1;
     pendingReleases.clear();
     questionTokens.clear();
+    failOpenAttempts.clear();
     const route = routeFromContext(ctx);
     const paneId = route.paneId ?? inputGuard.paneId;
     if (route.mode !== "tui" || !inputGuard.available || !paneId) return;
@@ -511,15 +603,18 @@ export function createGuardSessionController(pi: ExtensionAPI): GuardSessionCont
       return true;
     },
     releaseQuestionGuardBestEffort(route, questionId, questionToken) {
-      return executeRelease(route, questionId, questionToken === undefined ? (questionTokens.get(questionId) ?? null) : questionToken);
+      return executeRelease(route, questionId, questionToken === undefined ? (questionTokens.get(questionId) ?? null) : questionToken).then(() => {});
     },
     async releaseFailOpen(route, questionId, questionToken) {
       const paneId = route.paneId ?? inputGuard.paneId;
       if (!paneId || !inputGuard.available) return false;
-      const before = pendingReleases.get(questionId);
-      await executeRelease(route, questionId, questionToken);
-      const after = pendingReleases.get(questionId);
-      return !after || after === before && after.questionToken !== questionToken;
+      // Успех означает «гейт действительно открыт / запись снята»: отклонённый
+      // сервером `release` (в том числе терминальные S2/S4-нерешён/S5) успехом
+      // не считается. Повтор волной `turn_start`/`agent_end` переведёт индикацию
+      // через `noteReleased`.
+      failOpenAttempts.set(questionId, questionToken);
+      const outcome = await executeRelease(route, questionId, questionToken);
+      return outcome === "released";
     },
   };
 }

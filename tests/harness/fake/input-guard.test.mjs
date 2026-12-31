@@ -4,6 +4,7 @@ import net from "node:net";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { performance } from "node:perf_hooks";
 import { test } from "node:test";
 import { loadBuiltExtension } from "../drivers/loader.mjs";
 import { ROOT } from "../drivers/paths.mjs";
@@ -184,11 +185,42 @@ test("RPC ограничивает ответ 4 МиБ", async () => {
 test("acquire завершается по socket timeout и уничтожает соединение", async () => {
   const rpc = await serve(() => {});
   try {
-    const started = Date.now();
+    const started = performance.now();
     await assert.rejects(clientFor(rpc.socketPath).acquire(mutation), {
       code: "input_guard_rpc_timeout",
     });
-    assert.ok(Date.now() - started < 1000, "таймаут не должен зависеть от закрытия сервера");
+    const elapsed = performance.now() - started;
+    assert.ok(elapsed < 1000, "таймаут не должен зависеть от закрытия сервера");
+    assert.ok(elapsed >= 350 - 5, `нижняя граница socket-timeout acquire: ${Math.round(elapsed)} мс`);
+  } finally {
+    await rpc.close();
+  }
+});
+
+test("socket-timeout контракта: 350 мс для acquire/adopt, 250 мс для остальных методов", async () => {
+  const rpc = await serve(() => {});
+  try {
+    const client = clientFor(rpc.socketPath);
+    const cases = [
+      ["acquire", () => client.acquire(mutation), 350],
+      ["adopt", () => client.adopt(mutation), 350],
+      ["status", () => client.status({ pane_id: "%7" }), 250],
+      ["release", () => client.release({ ...mutation }), 250],
+      ["detach", () => client.detach({ pane_id: "%7", guard_id: "g-test", reason: "session_teardown" }), 250],
+    ];
+    for (const [name, call, expected] of cases) {
+      const started = performance.now();
+      await assert.rejects(call(), { code: "input_guard_rpc_timeout" });
+      const elapsed = performance.now() - started;
+      assert.ok(
+        elapsed >= expected - 5,
+        `${name}: нижняя граница ${expected} мс не соблюдена (${Math.round(elapsed)} мс)`,
+      );
+      assert.ok(
+        elapsed < expected + 500,
+        `${name}: верхняя граница превышена (${Math.round(elapsed)} мс)`,
+      );
+    }
   } finally {
     await rpc.close();
   }

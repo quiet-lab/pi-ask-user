@@ -104,6 +104,18 @@ export function readJson(path) {
 }
 
 /**
+ * Ни один `release` не должен снимать сразу все вопросы панели: `question_id`
+ * обязан быть конкретным идентификатором (ошибка пакета не должна проходить
+ * зелёной).
+ */
+export function assertNoWideRelease(mock, label = "") {
+  const wide = mock
+    .received("pane.input_guard.release")
+    .filter((request) => request.params.question_id === null || request.params.question_id === undefined);
+  assert.equal(wide.length, 0, `${label}ни один release не содержит question_id: null`);
+}
+
+/**
  * Внешний процесс записывает durable resolution вопроса (без пакета).
  * Возвращает запись исхода.
  */

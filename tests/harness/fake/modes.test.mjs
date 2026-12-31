@@ -80,11 +80,12 @@ function validParams(overrides = {}) {
 function insideFrame(line) {
   const plain = stripThemeMarks(line);
   if (!plain.startsWith("│") || !plain.endsWith("│░")) return null;
-  return plain.slice(1, -3);
+  // Строка имеет вид `│` + inner + `│` + `░`: справа отсекаются ровно два
+  // символа, иначе теряется последний видимый символ содержимого.
+  return plain.slice(1, -2);
 }
 
-async function openTui(stateDir, params = validParams(), options = {}) {
-  const cwd = tempDir("cwd-");
+async function openTui(stateDir, params = validParams(), options = {}) {  const cwd = tempDir("cwd-");
   const env = createTuiDouble({ width: options.width ?? 80, height: options.height ?? 40 });
   const ui = createTuiUiDouble(env);
   const api = createExtensionApiDouble({
@@ -99,6 +100,15 @@ async function openTui(stateDir, params = validParams(), options = {}) {
   await Promise.resolve();
   return { api, env, ui, invoke };
 }
+
+test("M-08: insideFrame возвращает содержимое без потери последнего видимого символа", () => {
+  // Строка рамки имеет вид `│` + inner + `│` + `░`: помощник обязан отсекать
+  // ровно два правых символа, иначе рендер-проверки теряют последний символ.
+  for (const inner of ["Вариант 1", "x", "Свободный ответ: да", "  1. Сохранить в состоянии задачи"]) {
+    assert.equal(insideFrame(`│${inner}│░`), inner);
+  }
+  assert.equal(insideFrame("без рамки"), null);
+});
 
 test("M-01-2 / M-02-3 (tui): рендер помещается в видимую ширину и рекомендация выбирается первой", async () => {
   for (const width of [20, 40, 80, 200]) {
