@@ -70,8 +70,12 @@ export interface InteractiveController {
   setCurrentQuestionVisible(visible: boolean): void;
   /** Отметить проекцию исхода, чтобы не дублировать custom entry/решение. */
   markProjected(resolution: Resolution): boolean;
-  /** Статус/виджет ожидания. */
-  setWaitingVisible(visible: boolean): void;
+  /**
+   * Статус/виджет ожидания. Режим защиты вычисляется из актуального состояния
+   * guard-сессии; `questionId` нужен там, где вопрос ещё не запомнен как
+   * текущий (ветвь без записи вопроса, S-03-2).
+   */
+  setWaitingVisible(visible: boolean, questionId?: string | null): void;
 }
 
 function waiterKey(questionId: string, stateDir: string): string {
@@ -385,12 +389,24 @@ export function createInteractiveController(
   let currentQuestion: { route: Route; question: QuestionRecord; tuiSession: TuiSession | null } | null = null;
   let lastUi: ExtensionContext["ui"] | null = null;
   let waitingVisible = false;
-  let protectionMode: ProtectionMode | undefined;
+  // Вопрос, для которого показана индикация ожидания. Локальная копия режима
+  // защиты не хранится: источник истины — `guardSession.getProtectionMode()`,
+  // поэтому `rememberQuestion()` и смена поколения сессии не могут оставить
+  // индикацию устаревшей.
+  let waitingQuestionId: string | null = null;
+
+  /** Показывает/снимает индикацию ожидания по актуальному режиму защиты. */
+  function showWaiting(questionId: string | null, visible: boolean): void {
+    waitingVisible = visible;
+    waitingQuestionId = visible ? questionId : null;
+    if (!lastUi) return;
+    const mode = visible && questionId ? guardSession.getProtectionMode(questionId) : undefined;
+    applyWaiting(lastUi, visible, mode);
+  }
 
   guardSession.onProtectionModeChange((questionId, mode) => {
-    if (currentQuestion?.question.question_id !== questionId) return;
-    protectionMode = mode;
-    if (lastUi && waitingVisible) applyWaiting(lastUi, true, protectionMode);
+    if (!waitingVisible || waitingQuestionId !== questionId || !lastUi) return;
+    applyWaiting(lastUi, true, mode);
   });
 
   return {
@@ -434,13 +450,15 @@ export function createInteractiveController(
     rememberUi(ui) {
       lastUi = ui;
     },
-    setWaitingVisible(visible) {
-      waitingVisible = visible;
-      if (lastUi) applyWaiting(lastUi, visible, visible ? protectionMode : undefined);
+    setWaitingVisible(visible, questionId) {
+      const id = questionId ?? currentQuestion?.question.question_id ?? null;
+      showWaiting(id, visible);
     },
     rememberQuestion(route, question) {
-      protectionMode = undefined;
       currentQuestion = { route, question, tuiSession: null };
+      // Показанная индикация обязана относиться к запомненному вопросу и
+      // отражать актуальный режим защиты (восстановительные пути).
+      if (waitingVisible) showWaiting(question.question_id, true);
     },
     getCurrentQuestionId() {
       return currentQuestion?.question.question_id ?? null;
@@ -450,12 +468,17 @@ export function createInteractiveController(
     },
     restoreQuestion(ctx, route, question) {
       lastUi = ctx.ui;
-      applyWaiting(ctx.ui, true);
-      if (currentQuestion?.question.question_id === question.question_id && currentQuestion.tuiSession) {
+      const sameQuestion = currentQuestion?.question.question_id === question.question_id;
+      if (!sameQuestion || !currentQuestion?.tuiSession) {
+        this.rememberQuestion(route, question);
+      }
+      // Индикация восстановленного вопроса вычисляется из актуального режима
+      // guard и обновляется, когда фасад подтвердит его своим `acquire`.
+      showWaiting(question.question_id, true);
+      if (sameQuestion && currentQuestion?.tuiSession) {
         currentQuestion.tuiSession.setVisible(true);
         return;
       }
-      this.rememberQuestion(route, question);
       const session = openTuiQuestionGated(pi, herdr, this, ctx, route, question);
       if (currentQuestion) currentQuestion.tuiSession = session;
       session.outcome.then((outcome) => {
@@ -478,6 +501,9 @@ export function createInteractiveController(
         return;
       }
       const current = currentQuestion;
+      // Повторное открытие скрытого/восстановленного вопроса: индикация
+      // ожидания и режим защиты восстанавливаются вместе с overlay.
+      showWaiting(current.question.question_id, true);
       if (current.route.mode === "tui") {
         if (current.tuiSession) {
           current.tuiSession.setVisible(true);
@@ -530,8 +556,8 @@ export async function runInteractiveQuestion(
   }
 
   controller.rememberUi(ctx.ui);
-  controller.setWaitingVisible(true);
   controller.rememberQuestion(route, question);
+  controller.setWaitingVisible(true);
   const waiter = controller.beginWait(questionId, stateDir);
   let tuiSession: TuiSession | null = null;
 

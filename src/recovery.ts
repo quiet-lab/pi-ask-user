@@ -319,8 +319,8 @@ export function createRecoveryController(
             interactive.restoreQuestion(ctx, route, record);
           } else {
             // Ветвь без вопроса: overlay не открывается, но статус/виджет
-            // сохраняют ожидание (S-03-2).
-            interactive.setWaitingVisible(true);
+            // сохраняют ожидание (S-03-2) с актуальным режимом защиты вопроса.
+            interactive.setWaitingVisible(true, record.question_id);
           }
         } else if (route.mode === "rpc") {
           // RPC-вопрос доступен через `/ask-user open` после restart (S-02-1).

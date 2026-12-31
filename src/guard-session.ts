@@ -51,7 +51,15 @@ export interface GuardSessionController {
   isCurrentQuestionToken(questionId: string, questionToken: string): boolean;
   confirmAcquire(questionId: string): void;
   setProtectionMode(questionId: string, mode: ProtectionMode): void;
-  onProtectionModeChange(listener: (questionId: string, mode: ProtectionMode) => void): void;
+  /**
+   * Актуальный режим защиты вопроса по состоянию guard-сессии (единственный
+   * источник истины для индикации): `undefined` — режим ещё не подтверждён
+   * сервером либо снят вместе с поколением сессии.
+   */
+  getProtectionMode(questionId: string): ProtectionMode | undefined;
+  onProtectionModeChange(
+    listener: (questionId: string, mode: ProtectionMode | undefined) => void,
+  ): void;
   finalizeResolvedQuestion(args: FinalizeArgs): boolean;
   releaseQuestionGuardBestEffort(route: Route, questionId: string, questionToken?: string | null): Promise<void>;
   releaseFailOpen(route: Route, questionId: string, questionToken: string): Promise<boolean>;
@@ -103,7 +111,9 @@ export function createGuardSessionController(pi: ExtensionAPI): GuardSessionCont
   const questionTokens = new Map<string, string>();
   const finalizedResolutions = new Set<string>();
   const protectionModes = new Map<string, ProtectionMode>();
-  const protectionListeners = new Set<(questionId: string, mode: ProtectionMode) => void>();
+  const protectionListeners = new Set<
+    (questionId: string, mode: ProtectionMode | undefined) => void
+  >();
   // Фоновые fail-open попытки: `question_id → токен попытки`. Нужны, чтобы
   // индикация «изоляция не подтверждена» перешла в «без изоляции Herdr» и после
   // успешного повтора волной `turn_start`/`agent_end` (§6.3.3 п. 2, шаг 3).
@@ -118,9 +128,24 @@ export function createGuardSessionController(pi: ExtensionAPI): GuardSessionCont
     return computeGuardId(route.paneId ?? inputGuard.paneId ?? "", computeScopeKey(route.stateDir));
   }
 
+  function notifyProtectionMode(questionId: string, mode: ProtectionMode | undefined): void {
+    for (const listener of protectionListeners) listener(questionId, mode);
+  }
+
   function setProtectionMode(questionId: string, mode: ProtectionMode): void {
     protectionModes.set(questionId, mode);
-    for (const listener of protectionListeners) listener(questionId, mode);
+    notifyProtectionMode(questionId, mode);
+  }
+
+  /**
+   * Снятие режимов защиты вместе с поколением сессии: устаревшее «защищено
+   * Herdr» прошлого поколения не должно дожить до нового `session_start` —
+   * индикация перерисовывается без суффикса до подтверждения новым acquire.
+   */
+  function clearProtectionModes(): void {
+    const questionIds = [...protectionModes.keys()];
+    protectionModes.clear();
+    for (const questionId of questionIds) notifyProtectionMode(questionId, undefined);
   }
 
   function removePending(questionId: string, questionToken: string | null | undefined): void {
@@ -539,6 +564,7 @@ export function createGuardSessionController(pi: ExtensionAPI): GuardSessionCont
     pendingReleases.clear();
     questionTokens.clear();
     failOpenAttempts.clear();
+    clearProtectionModes();
     await reconcileOnSessionStart(routeFromContext(ctx));
   });
 
@@ -548,6 +574,7 @@ export function createGuardSessionController(pi: ExtensionAPI): GuardSessionCont
     pendingReleases.clear();
     questionTokens.clear();
     failOpenAttempts.clear();
+    clearProtectionModes();
     const route = routeFromContext(ctx);
     const paneId = route.paneId ?? inputGuard.paneId;
     if (route.mode !== "tui" || !inputGuard.available || !paneId) return;
@@ -579,6 +606,9 @@ export function createGuardSessionController(pi: ExtensionAPI): GuardSessionCont
       pendingReleases.delete(questionId);
     },
     setProtectionMode,
+    getProtectionMode(questionId) {
+      return protectionModes.get(questionId);
+    },
     onProtectionModeChange(listener) {
       protectionListeners.add(listener);
     },
@@ -593,6 +623,10 @@ export function createGuardSessionController(pi: ExtensionAPI): GuardSessionCont
     }) {
       if (finalizedResolutions.has(resolution.resolution_id)) return false;
       finalizedResolutions.add(resolution.resolution_id);
+      // Разрешённый вопрос больше не защищён: устаревший режим не должен
+      // попасть в индикацию при повторном показе того же `question_id`.
+      protectionModes.delete(question.question_id);
+      failOpenAttempts.delete(question.question_id);
       controller.closeQuestion(question.question_id);
       herdr.onQuestionResolved(question.question_id, route.mode, hadActiveExecute, sendContinuation);
       void executeRelease(
