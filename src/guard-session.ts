@@ -95,6 +95,10 @@ export function createGuardSessionController(pi: ExtensionAPI): GuardSessionCont
   const protectionModes = new Map<string, ProtectionMode>();
   const protectionListeners = new Set<(questionId: string, mode: ProtectionMode) => void>();
   let sessionEpoch = 0;
+  // Поколение отложенных release: инвалидируется на `session_shutdown` и на
+  // `session_start`, чтобы поздний отказ RPC прошлого поколения не вернул
+  // запись в `pendingReleases` после инвалидации.
+  let releaseGeneration = 0;
 
   function guardIdFor(route: Route): string {
     return computeGuardId(route.paneId ?? inputGuard.paneId ?? "", computeScopeKey(route.stateDir));
@@ -119,6 +123,8 @@ export function createGuardSessionController(pi: ExtensionAPI): GuardSessionCont
     guardId: string,
     questionToken: string | null,
     previous?: PendingRelease,
+    epoch = sessionEpoch,
+    generation = releaseGeneration,
   ): PendingRelease {
     const existing = pendingReleases.get(questionId);
     // Поздний отказ старого RPC не перезаписывает запись новой попытки.
@@ -130,6 +136,9 @@ export function createGuardSessionController(pi: ExtensionAPI): GuardSessionCont
       reconcileTried: previous?.reconcileTried ?? existing?.reconcileTried ?? false,
       staleChecked: previous?.staleChecked ?? existing?.staleChecked ?? false,
     };
+    // Отказ RPC, начатого в прошлом поколении сессии, не сохраняется:
+    // `session_start` уже инвалидировал отложенные release этого поколения.
+    if (epoch !== sessionEpoch || generation !== releaseGeneration) return entry;
     pendingReleases.set(questionId, entry);
     return entry;
   }
@@ -152,13 +161,15 @@ export function createGuardSessionController(pi: ExtensionAPI): GuardSessionCont
     releaseGuardId: string,
     releaseToken: string | null,
     prior?: PendingRelease,
+    epoch = sessionEpoch,
+    generation = releaseGeneration,
   ): Promise<void> {
     const paneId = route.paneId ?? inputGuard.paneId;
     if (!paneId) return;
     const status = await readStatus(paneId);
     if (!status) {
       // S6: следующая lifecycle-волна повторит и release, и сверку.
-      const entry = savePending(route, questionId, releaseGuardId, releaseToken, prior);
+      const entry = savePending(route, questionId, releaseGuardId, releaseToken, prior, epoch, generation);
       entry.staleChecked = true;
       return;
     }
@@ -176,7 +187,7 @@ export function createGuardSessionController(pi: ExtensionAPI): GuardSessionCont
     }
     if (guard.state === "suspended_dead_owner") {
       // S3: единственный reconcile_stale на волну, без question_token.
-      const entry = savePending(route, questionId, guard.guard_id, releaseToken, prior);
+      const entry = savePending(route, questionId, guard.guard_id, releaseToken, prior, epoch, generation);
       if (entry.reconcileTried) return;
       entry.reconcileTried = true;
       try {
@@ -205,7 +216,7 @@ export function createGuardSessionController(pi: ExtensionAPI): GuardSessionCont
       removePending(questionId, releaseToken);
       return;
     }
-    const entry = savePending(route, questionId, guard.guard_id, null, prior);
+    const entry = savePending(route, questionId, guard.guard_id, null, prior, epoch, generation);
     entry.staleChecked = true;
     try {
       const result = await inputGuard.release({
@@ -236,9 +247,15 @@ export function createGuardSessionController(pi: ExtensionAPI): GuardSessionCont
     guardId = guardIdFor(route),
   ): Promise<void> {
     const paneId = route.paneId ?? inputGuard.paneId;
-    if (!paneId || !inputGuard.available) return;
+    // Guard существует только в режиме `tui`: в rpc/print/json пакет не
+    // открывает ни одного сетевого подключения ([M-09-7], §12.1 п. 8).
+    if (route.mode !== "tui" || !paneId || !inputGuard.available) return;
+    const epoch = sessionEpoch;
+    const generation = releaseGeneration;
     let immediateRetries = 0;
     while (true) {
+      // Попытка прошлого поколения сессии не отправляет новых release.
+      if (epoch !== sessionEpoch || generation !== releaseGeneration) return;
       try {
         const result = await inputGuard.release({
           pane_id: paneId,
@@ -251,21 +268,21 @@ export function createGuardSessionController(pi: ExtensionAPI): GuardSessionCont
           removePending(questionId, questionToken);
           return;
         }
-        savePending(route, questionId, guardId, questionToken);
+        savePending(route, questionId, guardId, questionToken, undefined, epoch, generation);
         return;
       } catch (error) {
         const code = errorCode(error);
         if (code === "input_guard_stale" || code === "input_guard_owner_alive") {
           const previous = pendingReleases.get(questionId);
           if (previous?.staleChecked) return;
-          await releaseAfterStatus(route, questionId, guardId, questionToken, previous);
+          await releaseAfterStatus(route, questionId, guardId, questionToken, previous, epoch, generation);
           return;
         }
         if (!isRetryableReleaseError(error)) {
           removePending(questionId, questionToken);
           return;
         }
-        savePending(route, questionId, guardId, questionToken);
+        savePending(route, questionId, guardId, questionToken, undefined, epoch, generation);
         if (immediateRetries >= 2 || !isPendingAttempt(questionId, questionToken)) return;
         immediateRetries += 1;
         // Перед каждым повтором проверяем, что B3 не удалил запись.
@@ -337,7 +354,7 @@ export function createGuardSessionController(pi: ExtensionAPI): GuardSessionCont
     let protectedCount = 0;
     try {
       const paneId = route.paneId ?? inputGuard.paneId;
-      if (inputGuard.available && paneId) {
+      if (route.mode === "tui" && inputGuard.available && paneId) {
         const status = await readStatus(paneId);
         const guard = status?.guard;
         const ownGuard = guard?.scope_key === computeScopeKey(route.stateDir) ? guard : null;
@@ -428,6 +445,7 @@ export function createGuardSessionController(pi: ExtensionAPI): GuardSessionCont
   // Регистрация выполняется до recovery: Pi ожидает async session_start, поэтому
   // восстановление overlay начинается только после двух проходов reconcile.
   pi.on("session_start", async (_event, ctx) => {
+    releaseGeneration += 1;
     pendingReleases.clear();
     questionTokens.clear();
     await reconcileOnSessionStart(routeFromContext(ctx));
@@ -435,11 +453,12 @@ export function createGuardSessionController(pi: ExtensionAPI): GuardSessionCont
 
   pi.on("session_shutdown", (event, ctx) => {
     sessionEpoch += 1;
+    releaseGeneration += 1;
     pendingReleases.clear();
     questionTokens.clear();
     const route = routeFromContext(ctx);
     const paneId = route.paneId ?? inputGuard.paneId;
-    if (!inputGuard.available || !paneId) return;
+    if (route.mode !== "tui" || !inputGuard.available || !paneId) return;
     void inputGuard.detach({
       pane_id: paneId,
       guard_id: guardIdFor(route),

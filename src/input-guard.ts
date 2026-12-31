@@ -146,12 +146,11 @@ function callInputGuard(
     return Promise.reject(new InputGuardError("input_guard_method_not_allowed", `RPC запрещён: ${method}`));
   }
 
-  // Публичный release не имеет force: даже нетипизированный вызов не сможет
-  // случайно отправить этот ключ на сервер.
-  const wireParams =
-    method === "pane.input_guard.release"
-      ? Object.fromEntries(Object.entries(params).filter(([key]) => key !== "force"))
-      : params;
+  // Публичные вызовы не имеют force: даже нетипизированный вызов не сможет
+  // случайно отправить этот ключ на сервер ни в одном методе белого списка.
+  const wireParams = Object.fromEntries(
+    Object.entries(params).filter(([key]) => key !== "force"),
+  );
   const requestId = randomUUID();
   const request = JSON.stringify({ id: requestId, method, params: wireParams }) + "\n";
 

@@ -468,6 +468,8 @@ export function openTuiQuestion(
   let doneFn: ((result: TuiOutcome) => void) | null = null;
   let component: AskUserTuiComponent | null = null;
   let handle: OverlayHandle | null = null;
+  // Видимость, запрошенная до получения handle overlay (буфер до монтирования).
+  let desiredVisible = true;
   let finished = false;
 
   const outcome = new Promise<TuiOutcome>((resolve) => {
@@ -511,6 +513,7 @@ export function openTuiQuestion(
       onHandle: (overlayHandle) => {
         handle = overlayHandle;
         component?.setOverlayHandle(overlayHandle);
+        if (!desiredVisible) overlayHandle.setHidden(true);
       },
     },
   );
@@ -529,13 +532,14 @@ export function openTuiQuestion(
       closeOverlay(value);
     },
     setVisible(visible) {
+      desiredVisible = visible;
       if (!visible) component?.clearPasteBuffer();
       if (!handle) return;
       handle.setHidden(!visible);
       if (visible) handle.focus();
     },
     isHidden() {
-      return handle?.isHidden() ?? false;
+      return handle ? handle.isHidden() : !desiredVisible;
     },
     focus() {
       handle?.focus();

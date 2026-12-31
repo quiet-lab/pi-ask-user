@@ -344,14 +344,17 @@ export function createTuiUiDouble(tuiEnv) {
       calls.push({ kind: "custom", options });
       return new Promise((resolve, reject) => {
         let settled = false;
+        let handle = null;
         const done = (result) => {
           if (settled) return;
           settled = true;
+          // Pi снимает overlay при вызове `done()`.
+          handle?.hide();
           resolve(result);
         };
         Promise.resolve(factory(tuiEnv.tui, tuiEnv.theme, tuiEnv.keybindings, done))
           .then((component) => {
-            const handle = tuiEnv.tui.showOverlay(component, options ?? {});
+            handle = tuiEnv.tui.showOverlay(component, options ?? {});
             if (options?.onHandle) options.onHandle(handle);
             tuiEnv.lastCustom = { component, handle, done };
           })
