@@ -1,5 +1,5 @@
 /**
- * Фальшивый набор оснастки: машиночитаемая карта соответствия 157 сценариев
+ * Фальшивый набор оснастки: машиночитаемая карта соответствия 181 сценария
  * спецификации внешним интерфейсам проверки.
  */
 
@@ -18,15 +18,15 @@ import {
 } from "../drivers/scenario-map.mjs";
 import { ROOT } from "../drivers/paths.mjs";
 
-test("карта сценариев извлекает 157 сценариев и 8 живых приёмок", () => {
+test("карта сценариев извлекает 181 сценарий и 8 живых приёмок", () => {
   const map = buildScenarioMap(readSpec(ROOT));
   const errors = validateMap(map);
   assert.deepEqual(errors, [], errors.join("; "));
 
   const summary = summarize(map);
-  assert.equal(summary.total, 157);
+  assert.equal(summary.total, 181);
   assert.equal(summary.live, 8);
-  assert.equal(summary.nonLive, 149);
+  assert.equal(summary.nonLive, 173);
 });
 
 test("каждый неживой сценарий имеет внешний интерфейс проверки", () => {

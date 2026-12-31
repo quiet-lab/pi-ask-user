@@ -1,17 +1,17 @@
 {
   "generatedFrom": "openspec/specs/pi-ask-user/spec.md",
   "summary": {
-    "total": 157,
+    "total": 181,
     "live": 8,
-    "nonLive": 149,
+    "nonLive": 173,
     "byInterface": {
       "tool": 99,
       "cli": 50,
       "files": 60,
-      "tui": 45,
+      "tui": 68,
       "rpc": 12,
       "session": 50,
-      "herdr": 39,
+      "herdr": 59,
       "manifest": 11,
       "parallel": 5,
       "clock": 9,
@@ -466,6 +466,29 @@
         "cli",
         "files",
         "clock"
+      ]
+    },
+    {
+      "id": "M-08",
+      "title": "Рамка и тень TUI-диалога",
+      "interfaces": [
+        "tui"
+      ]
+    },
+    {
+      "id": "M-09",
+      "title": "Транспортная изоляция внешнего ввода при ожидании вопроса",
+      "interfaces": [
+        "tui",
+        "herdr"
+      ]
+    },
+    {
+      "id": "M-10",
+      "title": "Переживание перезагрузки, смены сессии и восстановления guard",
+      "interfaces": [
+        "tui",
+        "herdr"
       ]
     }
   ],
@@ -1437,6 +1460,25 @@
         {
           "file": "modes.test.mjs",
           "test": "пустой свободный ответ"
+        }
+      ]
+    },
+    {
+      "id": "M-01-6",
+      "requirementId": "M-01",
+      "title": "Вставка текста в свободный ответ через bracketed paste",
+      "live": false,
+      "interfaces": [
+        "tui"
+      ],
+      "checks": [
+        {
+          "file": "tui-input.test.mjs",
+          "test": "нормализация paste сохраняет Unicode/пробелы"
+        },
+        {
+          "file": "tui-input.test.mjs",
+          "test": "реальный StdinBuffer: многострочный paste и один Enter"
         }
       ]
     },
@@ -2596,6 +2638,51 @@
       ]
     },
     {
+      "id": "H-09-4",
+      "requirementId": "H-09",
+      "title": "Аддитивные RPC input guard не меняют версию протокола и прежние структуры",
+      "live": false,
+      "interfaces": [
+        "herdr"
+      ],
+      "checks": [
+        {
+          "file": "guard-wire.test.mjs",
+          "test": "M-09-7 (п.1): invalid_request старого Herdr"
+        },
+        {
+          "repo": "duty-herdr",
+          "file": "src/api/schema/input_guard.rs",
+          "test": "protocol_version_remains_22"
+        },
+        {
+          "repo": "duty-herdr",
+          "file": "src/api/schema/input_guard.rs",
+          "test": "old_client_can_ignore_new_result_fields"
+        },
+        {
+          "repo": "duty-herdr",
+          "file": "src/api/schema/input_guard.rs",
+          "test": "error_body_has_only_code_and_message_for_guard_codes"
+        },
+        {
+          "repo": "duty-herdr",
+          "file": "src/input_guard/mod.rs",
+          "test": "reject_force_and_null_question_on_wire"
+        },
+        {
+          "repo": "duty-herdr",
+          "file": "src/input_guard/store.rs",
+          "test": "old_records_accept_new_outbox_fields_as_defaults"
+        },
+        {
+          "repo": "duty-herdr",
+          "file": "src/input_guard/prompt_outbox/tests.rs",
+          "test": "raw_prompt_schema_is_backward_compatible"
+        }
+      ]
+    },
+    {
       "id": "I-01-1",
       "requirementId": "I-01",
       "title": "Манифест полноценного пакета",
@@ -2946,6 +3033,18 @@
         {
           "file": "recovery.test.mjs",
           "test": "X-04-2"
+        },
+        {
+          "file": "guard-timeout.test.mjs",
+          "test": "X-04 (п.2): молчащий сокет — LegacyHandle по socket-timeout"
+        },
+        {
+          "file": "guard-timeout.test.mjs",
+          "test": "X-04 (п.2): ошибка release ставит запись с токеном попытки"
+        },
+        {
+          "file": "guard-timeout.test.mjs",
+          "test": "X-04 (п.2): session_start инвалидирует отложенную запись"
         }
       ]
     },
@@ -3106,6 +3205,681 @@
         },
         {
           "file": "cache-coverage.test.mjs"
+        }
+      ]
+    },
+    {
+      "id": "M-08-1",
+      "requirementId": "M-08",
+      "title": "Рамка и тень на разных ширинах",
+      "live": false,
+      "interfaces": [
+        "tui"
+      ],
+      "checks": [
+        {
+          "file": "tui-frame.test.mjs",
+          "test": "M-08-1 (tui)"
+        }
+      ]
+    },
+    {
+      "id": "M-08-2",
+      "requirementId": "M-08",
+      "title": "Длинное содержимое и свободный ответ в рамке",
+      "live": false,
+      "interfaces": [
+        "tui"
+      ],
+      "checks": [
+        {
+          "file": "tui-frame.test.mjs",
+          "test": "M-08-2 (tui)"
+        }
+      ]
+    },
+    {
+      "id": "M-08-3",
+      "requirementId": "M-08",
+      "title": "Узкий терминал",
+      "live": false,
+      "interfaces": [
+        "tui"
+      ],
+      "checks": [
+        {
+          "file": "tui-frame.test.mjs",
+          "test": "M-08-3 (tui)"
+        }
+      ]
+    },
+    {
+      "id": "M-09-1",
+      "requirementId": "M-09",
+      "title": "Синтетический ввод отклоняется транспортом Herdr",
+      "live": false,
+      "interfaces": [
+        "tui",
+        "herdr"
+      ],
+      "checks": [
+        {
+          "file": "guard-order.test.mjs",
+          "test": "M-09-1 (п.3): acquire строго до ctx.ui.custom"
+        },
+        {
+          "repo": "duty-herdr",
+          "file": "tests/input_guard.rs",
+          "test": "pane_process_guard_rpc_fencing_gate_and_wire_validation"
+        },
+        {
+          "repo": "duty-herdr",
+          "file": "tests/input_guard.rs",
+          "test": "cli_force_flag_after_positionals_bypasses_guard_and_audits"
+        },
+        {
+          "repo": "duty-herdr",
+          "file": "tests/prompt_outbox.rs",
+          "test": "cli_queue_delivery_id_and_force_bypass_raw_guard"
+        },
+        {
+          "repo": "duty-herdr",
+          "file": "src/pty/input_guard.rs",
+          "test": "origin_matrix_matches_enqueue_and_post_enqueue_rules"
+        },
+        {
+          "repo": "duty-herdr",
+          "file": "src/pty/input_guard.rs",
+          "test": "production_write_inventory_has_explicit_origins"
+        }
+      ]
+    },
+    {
+      "id": "M-09-2",
+      "requirementId": "M-09",
+      "title": "Пользовательский paste и один Enter в редакторе свободного ответа",
+      "live": false,
+      "interfaces": [
+        "tui",
+        "herdr"
+      ],
+      "checks": [
+        {
+          "file": "tui-input.test.mjs",
+          "test": "нормализация paste сохраняет Unicode/пробелы"
+        },
+        {
+          "file": "tui-input.test.mjs",
+          "test": "реальный StdinBuffer: многострочный paste и один Enter"
+        },
+        {
+          "file": "tui-input.test.mjs",
+          "test": "реальный StdinBuffer: байтовые разрывы маркеров"
+        },
+        {
+          "file": "tui-input.test.mjs",
+          "test": "split paste и хвост после закрывающего маркера"
+        },
+        {
+          "file": "tui-input.test.mjs",
+          "test": "пустой черновик trim'ится при вставке"
+        },
+        {
+          "file": "tui-input.test.mjs",
+          "test": "paste свыше 1 МиБ немедленно вставляется"
+        }
+      ]
+    },
+    {
+      "id": "M-09-3",
+      "requirementId": "M-09",
+      "title": "Пользовательский набор, IME, удержание, Backspace и Ctrl+C не меняются",
+      "live": false,
+      "interfaces": [
+        "tui",
+        "herdr"
+      ],
+      "checks": [
+        {
+          "file": "tui-input.test.mjs",
+          "test": "baseline: посимвольный/пакетный/IME ввод"
+        },
+        {
+          "file": "tui-input.test.mjs",
+          "test": "пустой paste не отправляется; Enter/Ctrl+C/ESC"
+        },
+        {
+          "file": "modes.test.mjs",
+          "test": "M-02-1 / M-02-2 (tui): Escape в редакторе"
+        },
+        {
+          "repo": "duty-herdr",
+          "file": "src/pty/actor/unix.rs",
+          "test": "activate_preserves_non_synthetic_fifo_and_user_submission"
+        }
+      ]
+    },
+    {
+      "id": "M-09-4",
+      "requirementId": "M-09",
+      "title": "Скрытый по Escape диалог остаётся защищённым",
+      "live": false,
+      "interfaces": [
+        "tui",
+        "herdr"
+      ],
+      "checks": [
+        {
+          "file": "modes.test.mjs",
+          "test": "M-02-2 / M-05-8 (tui): /ask-user open и shortcut"
+        },
+        {
+          "file": "herdr-pkg.test.mjs",
+          "test": "H-03"
+        },
+        {
+          "file": "guard-order.test.mjs",
+          "test": "M-09-6 (п.3): видимость до монтирования буферизуется"
+        },
+        {
+          "file": "guard-indication-restore.test.mjs",
+          "test": "/ask-user open по скрытому восстановленному вопросу: индикация сохраняется"
+        }
+      ]
+    },
+    {
+      "id": "M-09-5",
+      "requirementId": "M-09",
+      "title": "Порядок сохранения исхода, закрытия overlay и снятия guard",
+      "live": false,
+      "interfaces": [
+        "tui",
+        "herdr"
+      ],
+      "checks": [
+        {
+          "file": "guard-finalize.test.mjs",
+          "test": "M-09-5 (п.5): durable-исход до done()"
+        },
+        {
+          "file": "guard-finalize.test.mjs",
+          "test": "M-09-5 (п.5): ошибка acceptAnswer"
+        },
+        {
+          "file": "guard-finalize.test.mjs",
+          "test": "M-09-5 (п.5): финализатор идемпотентен по resolution_id"
+        },
+        {
+          "file": "guard-deferred-projection.test.mjs",
+          "test": "п.5: отложенная проекция — release и закрытие overlay сразу"
+        }
+      ]
+    },
+    {
+      "id": "M-09-6",
+      "requirementId": "M-09",
+      "title": "Прерывание execute без разрешения не снимает защиту",
+      "live": false,
+      "interfaces": [
+        "tui",
+        "herdr"
+      ],
+      "checks": [
+        {
+          "file": "guard-order.test.mjs",
+          "test": "M-09-6 (п.3): закрытие фасада во время задержки acquire"
+        },
+        {
+          "file": "guard-finalize.test.mjs",
+          "test": "M-09-6 (п.5): abort execute без resolution"
+        }
+      ]
+    },
+    {
+      "id": "M-09-7",
+      "requirementId": "M-09",
+      "title": "Недоступность или старая версия Herdr",
+      "live": false,
+      "interfaces": [
+        "tui",
+        "herdr"
+      ],
+      "checks": [
+        {
+          "file": "guard-wire.test.mjs",
+          "test": "M-09-7 (п.1): invalid_request старого Herdr"
+        },
+        {
+          "file": "guard-wire.test.mjs",
+          "test": "п.8): HERDR_ENV"
+        },
+        {
+          "file": "guard-timeout.test.mjs",
+          "test": "X-04 (п.2): молчащий сокет — LegacyHandle по socket-timeout"
+        },
+        {
+          "file": "input-guard.test.mjs",
+          "test": "socket-timeout контракта: 350 мс"
+        },
+        {
+          "file": "tui-input.test.mjs",
+          "test": "реальный StdinBuffer: многострочный paste и один Enter"
+        }
+      ]
+    },
+    {
+      "id": "M-09-8",
+      "requirementId": "M-09",
+      "title": "Потерян ответ acquire не оставляет залипший guard",
+      "live": false,
+      "interfaces": [
+        "tui",
+        "herdr"
+      ],
+      "checks": [
+        {
+          "file": "guard-order.test.mjs",
+          "test": "M-09-8 (п.3): закрытие фасада при заранее записанном resolution"
+        },
+        {
+          "file": "guard-tokens.test.mjs",
+          "test": "M-09-8 (п.4): детерминированный guard_id"
+        },
+        {
+          "file": "input-guard.test.mjs",
+          "test": "доступность и endpoint вычисляются без сокета"
+        },
+        {
+          "file": "guard-timeout.test.mjs",
+          "test": "X-04 (п.2): молчащий сокет — LegacyHandle по socket-timeout"
+        },
+        {
+          "file": "guard-timeout.test.mjs",
+          "test": "X-04 (п.2): ошибка release ставит запись с токеном попытки"
+        },
+        {
+          "file": "guard-timeout.test.mjs",
+          "test": "X-04 (п.2): session_start инвалидирует отложенную запись"
+        }
+      ]
+    },
+    {
+      "id": "M-09-9",
+      "requirementId": "M-09",
+      "title": "Белый список RPC и ноль глобальных таймеров",
+      "live": false,
+      "interfaces": [
+        "tui",
+        "herdr"
+      ],
+      "checks": [
+        {
+          "file": "guard-wire.test.mjs",
+          "test": "M-09-9 (п.1): белый список RPC, wire и неизменность хранилища"
+        },
+        {
+          "file": "guard-wire.test.mjs",
+          "test": "M-09-9 (п.1): белый список клиента — ровно пять методов"
+        },
+        {
+          "file": "guard-wire.test.mjs",
+          "test": "M-09-9 (п.1): ответы с чужим id и без id игнорируются"
+        },
+        {
+          "file": "guard-wire.test.mjs",
+          "test": "M-09-9 (п.1): Windows endpoint и детерминированный guard_id"
+        },
+        {
+          "file": "input-guard.test.mjs",
+          "test": "RPC игнорирует чужой id, принимает split-response и не отправляет force"
+        },
+        {
+          "file": "guard-timeout.test.mjs",
+          "test": "X-04 (п.2): молчащий сокет — LegacyHandle по socket-timeout"
+        },
+        {
+          "repo": "duty-herdr",
+          "file": "src/input_guard/mod.rs",
+          "test": "reject_force_and_null_question_on_wire"
+        }
+      ]
+    },
+    {
+      "id": "M-09-10",
+      "requirementId": "M-09",
+      "title": "Устаревший release не снимает новое поколение acquire",
+      "live": false,
+      "interfaces": [
+        "tui",
+        "herdr"
+      ],
+      "checks": [
+        {
+          "file": "guard-fencing.test.mjs",
+          "test": "M-09-10 (п.9): сервер отклоняет устаревший токен"
+        },
+        {
+          "file": "guard-fencing.test.mjs",
+          "test": "M-09-10 (п.9): устаревший release не ретраится бесконечно"
+        },
+        {
+          "repo": "duty-herdr",
+          "file": "src/input_guard/mod.rs",
+          "test": "token_fencing_and_tombstones_survive_rehydrate"
+        }
+      ]
+    },
+    {
+      "id": "M-09-11",
+      "requirementId": "M-09",
+      "title": "Уже разрешённый вопрос с tombstone не открывает повторный диалог",
+      "live": false,
+      "interfaces": [
+        "tui",
+        "herdr"
+      ],
+      "checks": [
+        {
+          "file": "guard-already-released.test.mjs",
+          "test": "M-09-11 (п.10а)"
+        },
+        {
+          "file": "guard-already-released.test.mjs",
+          "test": "M-09-11 (п.10б): already_released без resolution"
+        },
+        {
+          "file": "guard-already-released.test.mjs",
+          "test": "M-09-11 (п.10б, G-B1)"
+        }
+      ]
+    },
+    {
+      "id": "M-09-12",
+      "requirementId": "M-09",
+      "title": "Внешнее разрешение во время сохранения ответа",
+      "live": false,
+      "interfaces": [
+        "tui",
+        "herdr"
+      ],
+      "checks": [
+        {
+          "file": "guard-finalize.test.mjs",
+          "test": "M-09-12 (п.5): внешний durable-исход побеждает ввод пользователя"
+        }
+      ]
+    },
+    {
+      "id": "M-09-13",
+      "requirementId": "M-09",
+      "title": "Неподтверждённый барьер изоляции не оставляет закрытый guard над незащищённым диалогом",
+      "live": false,
+      "interfaces": [
+        "tui",
+        "herdr"
+      ],
+      "checks": [
+        {
+          "file": "guard-fencing.test.mjs",
+          "test": "M-09-14 (п.9, регрессия R5d-B1)"
+        },
+        {
+          "file": "guard-finalizer-branches.test.mjs",
+          "test": "fail-open (п.2): отклонённый сервером release не считается успехом"
+        },
+        {
+          "file": "guard-finalizer-branches.test.mjs",
+          "test": "fail-open (п.2): успешный повтор волной переводит индикацию"
+        },
+        {
+          "repo": "duty-herdr",
+          "file": "src/pty/input_guard.rs",
+          "test": "missing_writer_barrier_receiver_is_not_confirmed"
+        },
+        {
+          "repo": "duty-herdr",
+          "file": "src/pty/input_guard.rs",
+          "test": "noop_barriers_complete_control_and_writer_confirmation"
+        }
+      ]
+    },
+    {
+      "id": "M-09-14",
+      "requirementId": "M-09",
+      "title": "Повторный acquire получает новый токен попытки, и уже отправленный старый release не снимает повторно подтверждённый guard",
+      "live": false,
+      "interfaces": [
+        "tui",
+        "herdr"
+      ],
+      "checks": [
+        {
+          "file": "guard-fencing.test.mjs",
+          "test": "M-09-14 (п.9, регрессия R5d-B1)"
+        },
+        {
+          "file": "guard-fencing.test.mjs",
+          "test": "M-09-14 (п.9, контрольная ветка R → A)"
+        },
+        {
+          "file": "guard-tokens.test.mjs",
+          "test": "M-09-14 (п.4): per-attempt токены перезаписываются"
+        },
+        {
+          "repo": "duty-herdr",
+          "file": "src/input_guard/mod.rs",
+          "test": "token_fencing_and_tombstones_survive_rehydrate"
+        }
+      ]
+    },
+    {
+      "id": "M-10-1",
+      "requirementId": "M-10",
+      "title": "Reload, new, resume и fork при ожидающем вопросе",
+      "live": false,
+      "interfaces": [
+        "tui",
+        "herdr"
+      ],
+      "checks": [
+        {
+          "file": "guard-lifecycle.test.mjs",
+          "test": "M-10-1 (п.6): session_shutdown с любой причиной не вызывает release"
+        },
+        {
+          "file": "guard-reconcile-retry.test.mjs",
+          "test": "п.6: поля herdr:ask_user_protection_ready"
+        },
+        {
+          "file": "guard-reconcile-retry.test.mjs",
+          "test": "п.7–8: session_shutdown во время фонового остатка"
+        },
+        {
+          "file": "guard-indication-restore.test.mjs",
+          "test": "смена поколения сессии: устаревшее «защищено Herdr» не переживает session_start"
+        },
+        {
+          "repo": "duty-herdr",
+          "file": "src/input_guard/mod.rs",
+          "test": "dead_owner_is_implicitly_adopted_and_live_owner_cannot_be_displaced"
+        },
+        {
+          "repo": "duty-herdr",
+          "file": "src/input_guard/mod.rs",
+          "test": "live_handoff_rearms_closed_gate_and_recovery_block"
+        }
+      ]
+    },
+    {
+      "id": "M-10-2",
+      "requirementId": "M-10",
+      "title": "Вопрос разрешён извне или его проекция отложена",
+      "live": false,
+      "interfaces": [
+        "tui",
+        "herdr"
+      ],
+      "checks": [
+        {
+          "file": "guard-lifecycle.test.mjs",
+          "test": "M-10-2 (п.6): два прохода reconcile"
+        },
+        {
+          "file": "guard-lifecycle.test.mjs",
+          "test": "M-10-2 (п.6): input_guard_owner_alive"
+        },
+        {
+          "file": "guard-deferred-projection.test.mjs",
+          "test": "п.5: отложенная проекция — release и закрытие overlay сразу"
+        },
+        {
+          "file": "guard-reconcile-retry.test.mjs",
+          "test": "B1 (п.8): сетевая ошибка release на session_start"
+        },
+        {
+          "file": "guard-reconcile-retry.test.mjs",
+          "test": "B1 (п.8): ошибка status при повторной сверке"
+        },
+        {
+          "file": "guard-finalizer-branches.test.mjs",
+          "test": "S3 (п.5): input_guard_stale → suspended_dead_owner"
+        },
+        {
+          "repo": "duty-herdr",
+          "file": "src/input_guard/mod.rs",
+          "test": "dead_owner_is_implicitly_adopted_and_live_owner_cannot_be_displaced"
+        },
+        {
+          "repo": "duty-herdr",
+          "file": "src/input_guard/mod.rs",
+          "test": "null_question_release_requires_dead_recorded_owner"
+        }
+      ]
+    },
+    {
+      "id": "M-10-3",
+      "requirementId": "M-10",
+      "title": "Защита от чужого release, чужого перехвата и позднего дубликата acquire",
+      "live": false,
+      "interfaces": [
+        "tui",
+        "herdr"
+      ],
+      "checks": [
+        {
+          "file": "guard-lifecycle.test.mjs",
+          "test": "M-10-3 (п.6): живой чужой владелец и чужая область не трогаются"
+        },
+        {
+          "file": "guard-fencing.test.mjs",
+          "test": "M-10-3 (п.9): release-intent tombstone и поздний acquire"
+        },
+        {
+          "file": "guard-finalizer-branches.test.mjs",
+          "test": "S2 (п.5): чужой guard_id"
+        },
+        {
+          "file": "guard-finalizer-branches.test.mjs",
+          "test": "S5 (п.5): живой чужой owner_pid"
+        },
+        {
+          "repo": "duty-herdr",
+          "file": "src/input_guard/mod.rs",
+          "test": "live_scope_conflict_and_guard_mismatch_do_not_change_guard"
+        },
+        {
+          "repo": "duty-herdr",
+          "file": "src/input_guard/mod.rs",
+          "test": "peer_pid_mismatch_is_rejected_before_guard_changes"
+        },
+        {
+          "repo": "duty-herdr",
+          "file": "src/input_guard/mod.rs",
+          "test": "live_owner_cannot_be_displaced_after_terminal_change"
+        },
+        {
+          "repo": "duty-herdr",
+          "file": "tests/input_guard.rs",
+          "test": "pane_process_guard_rpc_fencing_gate_and_wire_validation"
+        },
+        {
+          "repo": "duty-herdr",
+          "file": "tests/input_guard.rs",
+          "test": "operator_status_release_and_clear_preserve_live_owner_safety"
+        }
+      ]
+    },
+    {
+      "id": "M-10-4",
+      "requirementId": "M-10",
+      "title": "Несколько вопросов мёртвого владельца не залипают",
+      "live": false,
+      "interfaces": [
+        "tui",
+        "herdr"
+      ],
+      "checks": [
+        {
+          "file": "guard-lifecycle.test.mjs",
+          "test": "M-10-4 (п.6): мёртвый владелец"
+        },
+        {
+          "file": "guard-finalizer-branches.test.mjs",
+          "test": "S3 (п.5): input_guard_stale → suspended_dead_owner"
+        },
+        {
+          "repo": "duty-herdr",
+          "file": "src/input_guard/mod.rs",
+          "test": "dead_owner_is_implicitly_adopted_and_live_owner_cannot_be_displaced"
+        },
+        {
+          "repo": "duty-herdr",
+          "file": "src/input_guard/mod.rs",
+          "test": "releasing_one_of_two_questions_keeps_gate_closed"
+        }
+      ]
+    },
+    {
+      "id": "M-10-5",
+      "requirementId": "M-10",
+      "title": "Индикация режима защиты на всех восстановительных путях",
+      "live": false,
+      "interfaces": [
+        "tui",
+        "herdr"
+      ],
+      "checks": [
+        {
+          "file": "guard-indication-restore.test.mjs",
+          "test": "восстановление на session_start: подтверждённый guard показывает «защищено Herdr»"
+        },
+        {
+          "file": "guard-indication-restore.test.mjs",
+          "test": "восстановление на session_start: неподтверждённый барьер — «изоляция не подтверждена»"
+        },
+        {
+          "file": "guard-indication-restore.test.mjs",
+          "test": "восстановление на session_start: старый Herdr — «без изоляции Herdr»"
+        },
+        {
+          "file": "guard-indication-restore.test.mjs",
+          "test": "убитый владелец + новый процесс: «защищено Herdr» и новый owner_pid"
+        },
+        {
+          "file": "guard-indication-restore.test.mjs",
+          "test": "/ask-user open по скрытому восстановленному вопросу: индикация сохраняется"
+        },
+        {
+          "file": "guard-indication-restore.test.mjs",
+          "test": "ответ в восстановленном диалоге снимает индикацию ожидания и guard"
+        },
+        {
+          "file": "guard-indication-restore.test.mjs",
+          "test": "смена поколения сессии: устаревшее «защищено Herdr» не переживает session_start"
+        },
+        {
+          "file": "guard-indication-restore.test.mjs",
+          "test": "abort execute() и /ask-user open: индикация восстанавливается по актуальному guard"
         }
       ]
     }
