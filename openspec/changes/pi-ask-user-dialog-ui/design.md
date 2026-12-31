@@ -320,5 +320,5 @@ guard RPC и не управляет pump.
 | M-01 | M-01-1…M-01-6 | tui |
 | M-08 | M-08-1…M-08-3 | tui |
 | M-09 | M-09-1…M-09-14 | tui, herdr |
-| M-10 | M-10-1…M-10-4 | tui, herdr |
+| M-10 | M-10-1…M-10-5 | tui, herdr |
 | H-09 | H-09-1…H-09-4 | herdr |

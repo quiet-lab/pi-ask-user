@@ -146,7 +146,7 @@
 
 ## 7. Карта сценариев и пакетная регрессия
 
-- [ ] 7.1 После переноса дельты в основную спецификацию отдельной операцией
+- [x] 7.1 После переноса дельты в основную спецификацию отдельной операцией
   OpenSpec sync обновить `tests/harness/drivers/scenario-map.mjs`: интерфейсы
   `['tui']` для M-08 и `['tui', 'herdr']` для M-09/M-10, реальные проверки
   M-08-1…M-08-3, M-09-1…M-09-14, M-10-1…M-10-4, M-01-6 и H-09-4 в
@@ -155,6 +155,15 @@
   `tests/harness/fake/scenarios.test.mjs`, сверить блоки main spec с дельтой,
   перегенерировать `npm run test:scenarios -- . tests/scenarios.json` и
   проверить `npm run test:scenarios` и `npm test`.
+  > **Примечание.** Дельта перенесена в `openspec/specs/pi-ask-user/spec.md`
+  > отдельной операцией sync; блоки M-01, H-09, M-08, M-09 и M-10 совпадают с
+  > дельтой дословно, прежние проверки не ослаблены. Фактическое число
+  > сценариев после sync — **181** (173 автоматические проверки и 8 живых
+  > приёмок), а не 180: группа 9 добавила в дельту сценарий `[M-10-5]`
+  > (индикация режима защиты), которого не было в таблице `design.md` при
+  > формулировке задачи. Он покрыт реальными проверками
+  > `guard-indication-restore.test.mjs`; проверки `[X-04]` транспортного
+  > клиента (`guard-timeout.test.mjs`) дополнительно отнесены к `[X-04-2]`.
 - [x] 7.2 Прогнать `npm run build`, `npm run typecheck`, `npm test`,
   `npm run test:scenarios`, `openspec validate pi-ask-user-dialog-ui --strict`,
   `openspec validate pi-ask-user --strict`, `openspec validate --specs --strict`
@@ -163,7 +172,7 @@
 
 ## 8. Живые приёмки и финальный gate
 
-- [ ] 8.1 В отдельном тестовом Herdr-воркспейсе с собранными Herdr,
+- [x] 8.1 В отдельном тестовом Herdr-воркспейсе с собранными Herdr,
   integration v11 и пакетом из worktree выполнить живые PTY-приёмки §12.5:
   видимый и скрытый диалог против внешних `send-text`/`send-keys`/`pane run`/
   raw `agent prompt`, пользовательский paste/IME, ответ и порядок release,
@@ -171,12 +180,28 @@
   доставку `duty` до persisted, `kill -9` с reconcile и fencing/tombstone.
   Использовать только интерактивный Pi, не выполнять `pi --print`/`-p`,
   установку/удаление пакета или изменение основного checkout.
-- [ ] 8.2 Проверить кросс-версионную матрицу: новый пакет + Herdr 0.9.5,
+  > **Примечание.** Живые PTY-приёмки §12.5 п. 1–10 выполнены в `rollout-live2`
+  > на интерактивных Pi в изолированной Wayland-сессии (артефакты: Herdr
+  > `e660bbff`, пакет `85713ed`, duty `13bb4bc`); доказательства и логи —
+  > `/home/mne/work/pets/pi-ask-user.work/results/rollout-live2/report.md`
+  > (§3). Оговорки отчёта: живой IME в headless Wayland недоступен,
+  > `/reload` при видимом диалоге ограничен Pi 1.12.0 (проверен эквивалентный
+  > путь), `resume`/`fork` и шаг 8 `[M-10-4]` живьём не выполнялись — эти
+  > случаи покрыты фальшивым набором.
+- [x] 8.2 Проверить кросс-версионную матрицу: новый пакет + Herdr 0.9.5,
   новый Herdr + старый пакет + integration v10, новый Herdr + новый пакет +
   integration v10 и новый сервер + старый CLI. Зафиксировать fail-open UI,
   полную защиту без зависимости от integration, отсутствие дублей/потерь,
   `PROTOCOL_VERSION=22` и прежние wire fixtures; затем повторить
   `openspec validate pi-ask-user-dialog-ui --strict` с 0 errors/0 warnings.
+  > **Примечание.** Матрица пройдена 4/4 (C1–C4) в `rollout-live2` (п. 9 в §3
+  > отчёта): новый пакет + Herdr 0.9.5 — `invalid_request` → `LegacyHandle`,
+  > fail-open UI с индикацией «без изоляции Herdr», paste и один Enter; новый
+  > Herdr + старый пакет + v10 — legacy-ветка без guard-RPC; v10 → v11 с
+  > `/reload` — `structured_consumer: true`; новый сервер + старый CLI —
+  > обычные команды работают, на защищённой панели `input_guard_active`.
+  > `PROTOCOL_VERSION=22`, неизменность `ErrorBody` и прежних wire fixtures
+  > закреплены тестами Herdr и учтены в карте сценариев `[H-09-4]`.
 - [x] 8.3 Выполнить независимое ревью изменения по правилам проекта и
   исправить блокирующие находки; повторить проверки 7.2 и необходимые живые
   приёмки после правок, записав результаты в итоговый отчёт реализации.
