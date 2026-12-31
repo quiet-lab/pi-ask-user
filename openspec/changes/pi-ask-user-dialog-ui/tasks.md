@@ -34,7 +34,7 @@
 
 ## 3. Контрактные тесты изоляции и жизненного цикла (до реализации)
 
-- [ ] 3.1 Добавить mock Herdr на реальном временном Unix-сокете и тесты
+- [x] 3.1 Добавить mock Herdr на реальном временном Unix-сокете и тесты
   `[M-09-9]`: каждый запрос содержит `id`, метод ограничен пятью RPC
   `pane.input_guard.*`, `params` никогда не содержит `force`, ответы с чужим
   `id` отклоняются, `invalid_request` даёт `LegacyHandle`; проверить Unix и
@@ -43,7 +43,7 @@
   молчащем сокете при подменённых глобальных часах проверить socket deadline
   350/250 мс, отсутствие фонового `release` на ошибке `acquire`, отложенный
   `release` на lifecycle и `clocks.count() === 0` по `[X-04]`.
-- [ ] 3.2 Добавить тесты порядка `acquire` → `ctx.ui.custom` для
+- [x] 3.2 Добавить тесты порядка `acquire` → `ctx.ui.custom` для
   `runInteractiveQuestion`, `restoreQuestion`, `openCurrentQuestion` и
   синхронного `restoreOnSessionStart`, буферизацию `setVisible`/`close`,
   `barrier_confirmed: false` и единый путь `already_released`. Покрыть
@@ -53,14 +53,14 @@
   диалог без watcher, ошибку persist и durable-гонку, S1–S6, per-attempt
   `question_token`, инвалидацию `pendingReleases` и серверный fencing старого
   `release` на независимых соединениях. Проверить падение на текущем коде.
-- [ ] 3.3 Добавить тесты `[M-10-1]`…`[M-10-4]` для всех пяти
+- [x] 3.3 Добавить тесты `[M-10-1]`…`[M-10-4]` для всех пяти
   `session_shutdown` reason и reason-агностичного `session_start`: очистка
   `pendingReleases`/`questionTokens`, отсутствие `release` на shutdown, два
   прохода release/acquire в обоих порядках `active_questions`, чужой живой
   владелец и `scope_key`, бюджет ≤2 с и событие
   `herdr:ask_user_protection_ready`. Проверить работу вне Herdr и в не-TUI
   режимах без сетевого подключения.
-- [ ] 3.4 Добавить сквозные тесты `ui-tui.ts` с настоящим `StdinBuffer` для
+- [x] 3.4 Добавить сквозные тесты `ui-tui.ts` с настоящим `StdinBuffer` для
   `[M-01-6]`, `[M-09-2]`, `[M-09-3]`: байтовые срезы paste, нормализация
   CRLF/CR/LF/TAB/U+2028/U+2029/C0/C1/DEL без вырезания ANSI-хвостов, trim
   только в пустом черновике, хвост после закрывающего маркера, предел 1 МиБ,
@@ -71,7 +71,7 @@
 
 ## 4. Клиент guard и синхронный фасад
 
-- [ ] 4.1 Реализовать `src/input-guard.ts`: request/response с `id` и чтением
+- [x] 4.1 Реализовать `src/input-guard.ts`: request/response с `id` и чтением
   до `\n`, один сокет на RPC, `Set` ровно из пяти методов, условие включения
   по Herdr env, Unix socket и named pipe endpoint дословно по integration,
   `socket.setTimeout` 350 мс для `acquire`/`adopt` и 250 мс для
@@ -79,7 +79,7 @@
   `ECONNREFUSED`/`ENOENT`, без глобальных таймеров и без `force`. Реализовать
   `computeGuardId` как `"g-"` + 48 hex SHA-256 от `${paneId}\0${scopeKey}`
   без изменений `store.ts`/`pending.json`; проверить тесты 3.1.
-- [ ] 4.2 Реализовать в `src/interactive.ts` синхронную по возврату
+- [x] 4.2 Реализовать в `src/interactive.ts` синхронную по возврату
   `openTuiQuestionGated(pi, herdr, controller, ctx, route, question): TuiSession`
   с внутренним `await acquire` до `openTuiQuestion`/`ctx.ui.custom`,
   буферизацией `setVisible`/`close`, проверкой `sessionEpoch`, выбором
@@ -93,7 +93,7 @@
 
 ## 5. Paste, финализация и восстановление
 
-- [ ] 5.1 Внести в `src/ui-tui.ts` две логические правки: обработку
+- [x] 5.1 Внести в `src/ui-tui.ts` две логические правки: обработку
   `\x1b[200~…\x1b[201~` с `normalizeFreeAnswerPaste`, частями, рекурсией
   хвоста, пределом 1 МиБ и очисткой состояния; опциональный
   `onSubmitAnswer?: (payload: AcceptPayload, closeOverlay: (value: TuiOutcome)
@@ -101,7 +101,7 @@
   прежний `done`, `submitting` в `finally` и `submitError`. Сохранить обычный
   ввод и один Enter без карантина; проверить тесты 3.4 и существующие unit-тесты
   компонента.
-- [ ] 5.2 Реализовать единый идемпотентный по `resolution_id`
+- [x] 5.2 Реализовать единый идемпотентный по `resolution_id`
   `finalizeResolvedQuestion` только после durable resolution: закрытие handle,
   `closeQuestion` → `onQuestionResolved`/`HerdrBlockedController` → `release`
   с общим `guard_id`, `owner_pid=process.pid` и токеном попытки. Подключить
@@ -110,7 +110,7 @@
   `completeProjection`, `acceptExternalResolution`/`checkLifecycleResolution`;
   реализовать S1–S6, tokenless S4 только для durable-разрешённого вопроса и
   `pendingReleases` с ретраями на `turn_start`/`agent_end`. Проверить тесты 3.2.
-- [ ] 5.3 Реализовать обработку всех пяти `session_shutdown` reason без
+- [x] 5.3 Реализовать обработку всех пяти `session_shutdown` reason без
   `release` и только с best-effort `detach`, инвалидацию карт в начале shutdown
   и startup, reason-агностичный `async session_start` reconcile в два прохода
   по `status.guard.active_questions`/`readResolution`, per-attempt токены,
@@ -155,7 +155,7 @@
   `tests/harness/fake/scenarios.test.mjs`, сверить блоки main spec с дельтой,
   перегенерировать `npm run test:scenarios -- . tests/scenarios.json` и
   проверить `npm run test:scenarios` и `npm test`.
-- [ ] 7.2 Прогнать `npm run build`, `npm run typecheck`, `npm test`,
+- [x] 7.2 Прогнать `npm run build`, `npm run typecheck`, `npm test`,
   `npm run test:scenarios`, `openspec validate pi-ask-user-dialog-ui --strict`,
   `openspec validate pi-ask-user --strict`, `openspec validate --specs --strict`
   и `git diff --check`; исправить регрессии до зелёного результата без ослабления
