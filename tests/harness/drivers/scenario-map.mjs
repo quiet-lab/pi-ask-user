@@ -3,7 +3,7 @@
  * интерфейсам проверки.
  *
  * Читает основную спецификацию `openspec/specs/pi-ask-user/spec.md`,
- * извлекает требования и сценарии (157) и
+ * извлекает требования и сценарии (181) и
  * сопоставляет каждое требование внешним интерфейсам по таблице из
  * `design.md`. Сценарии с пометкой «Живая приёмка» помечаются и исключаются
  * из набора внешних проверок.
@@ -66,6 +66,9 @@ export const REQUIREMENT_INTERFACES = {
   "M-05": ["rpc", "tool"],
   "M-06": ["tool"],
   "M-07": ["tool"],
+  "M-08": ["tui"],
+  "M-09": ["tui", "herdr"],
+  "M-10": ["tui", "herdr"],
   "S-01": ["session", "tool", "files"],
   "S-02": ["session", "tool", "tui"],
   "S-03": ["session", "herdr", "tui"],
@@ -125,6 +128,21 @@ export const TEST_FILES = {
   "scenarios.test.mjs": "tests/harness/fake/scenarios.test.mjs",
   "cache-coverage.test.mjs": "tests/harness/fake/cache-coverage.test.mjs",
   "session-herdr.test.mjs": "tests/harness/fake/session-herdr.test.mjs",
+  "tui-frame.test.mjs": "tests/harness/fake/tui-frame.test.mjs",
+  "tui-input.test.mjs": "tests/harness/fake/tui-input.test.mjs",
+  "input-guard.test.mjs": "tests/harness/fake/input-guard.test.mjs",
+  "guard-order.test.mjs": "tests/harness/fake/guard-order.test.mjs",
+  "guard-timeout.test.mjs": "tests/harness/fake/guard-timeout.test.mjs",
+  "guard-wire.test.mjs": "tests/harness/fake/guard-wire.test.mjs",
+  "guard-tokens.test.mjs": "tests/harness/fake/guard-tokens.test.mjs",
+  "guard-finalize.test.mjs": "tests/harness/fake/guard-finalize.test.mjs",
+  "guard-already-released.test.mjs": "tests/harness/fake/guard-already-released.test.mjs",
+  "guard-deferred-projection.test.mjs": "tests/harness/fake/guard-deferred-projection.test.mjs",
+  "guard-fencing.test.mjs": "tests/harness/fake/guard-fencing.test.mjs",
+  "guard-finalizer-branches.test.mjs": "tests/harness/fake/guard-finalizer-branches.test.mjs",
+  "guard-indication-restore.test.mjs": "tests/harness/fake/guard-indication-restore.test.mjs",
+  "guard-lifecycle.test.mjs": "tests/harness/fake/guard-lifecycle.test.mjs",
+  "guard-reconcile-retry.test.mjs": "tests/harness/fake/guard-reconcile-retry.test.mjs",
 };
 
 /**
@@ -210,6 +228,10 @@ export const SCENARIO_CHECKS = {
   ],
   "M-01-4": [{ file: "modes.test.mjs", test: "непустой — принимается" }],
   "M-01-5": [{ file: "modes.test.mjs", test: "пустой свободный ответ" }],
+  "M-01-6": [
+    { file: "tui-input.test.mjs", test: "нормализация paste сохраняет Unicode/пробелы" },
+    { file: "tui-input.test.mjs", test: "реальный StdinBuffer: многострочный paste и один Enter" },
+  ],
   "M-02-1": [{ file: "modes.test.mjs", test: "M-02-1" }],
   "M-02-2": [{ file: "modes.test.mjs", test: "M-02-2" }],
   "M-02-3": [{ file: "modes.test.mjs", test: "M-02-3" }],
@@ -228,6 +250,263 @@ export const SCENARIO_CHECKS = {
   "M-06-2": [{ file: "core.test.mjs", test: "M-06-2" }],
   "M-06-3": [{ file: "core.test.mjs", test: "M-06-3" }],
   "M-07-1": [{ file: "core.test.mjs", test: "M-07-1" }],
+  "M-08-1": [{ file: "tui-frame.test.mjs", test: "M-08-1 (tui)" }],
+  "M-08-2": [{ file: "tui-frame.test.mjs", test: "M-08-2 (tui)" }],
+  "M-08-3": [{ file: "tui-frame.test.mjs", test: "M-08-3 (tui)" }],
+  "M-09-1": [
+    { file: "guard-order.test.mjs", test: "M-09-1 (п.3): acquire строго до ctx.ui.custom" },
+    {
+      repo: "duty-herdr",
+      file: "tests/input_guard.rs",
+      test: "pane_process_guard_rpc_fencing_gate_and_wire_validation",
+    },
+    {
+      repo: "duty-herdr",
+      file: "tests/input_guard.rs",
+      test: "cli_force_flag_after_positionals_bypasses_guard_and_audits",
+    },
+    {
+      repo: "duty-herdr",
+      file: "tests/prompt_outbox.rs",
+      test: "cli_queue_delivery_id_and_force_bypass_raw_guard",
+    },
+    {
+      repo: "duty-herdr",
+      file: "src/pty/input_guard.rs",
+      test: "origin_matrix_matches_enqueue_and_post_enqueue_rules",
+    },
+    {
+      repo: "duty-herdr",
+      file: "src/pty/input_guard.rs",
+      test: "production_write_inventory_has_explicit_origins",
+    },
+  ],
+  "M-09-2": [
+    { file: "tui-input.test.mjs", test: "нормализация paste сохраняет Unicode/пробелы" },
+    { file: "tui-input.test.mjs", test: "реальный StdinBuffer: многострочный paste и один Enter" },
+    { file: "tui-input.test.mjs", test: "реальный StdinBuffer: байтовые разрывы маркеров" },
+    { file: "tui-input.test.mjs", test: "split paste и хвост после закрывающего маркера" },
+    { file: "tui-input.test.mjs", test: "пустой черновик trim'ится при вставке" },
+    { file: "tui-input.test.mjs", test: "paste свыше 1 МиБ немедленно вставляется" },
+  ],
+  "M-09-3": [
+    { file: "tui-input.test.mjs", test: "baseline: посимвольный/пакетный/IME ввод" },
+    { file: "tui-input.test.mjs", test: "пустой paste не отправляется; Enter/Ctrl+C/ESC" },
+    { file: "modes.test.mjs", test: "M-02-1 / M-02-2 (tui): Escape в редакторе" },
+    {
+      repo: "duty-herdr",
+      file: "src/pty/actor/unix.rs",
+      test: "activate_preserves_non_synthetic_fifo_and_user_submission",
+    },
+  ],
+  "M-09-4": [
+    { file: "modes.test.mjs", test: "M-02-2 / M-05-8 (tui): /ask-user open и shortcut" },
+    { file: "herdr-pkg.test.mjs", test: "H-03" },
+    { file: "guard-order.test.mjs", test: "M-09-6 (п.3): видимость до монтирования буферизуется" },
+    {
+      file: "guard-indication-restore.test.mjs",
+      test: "/ask-user open по скрытому восстановленному вопросу: индикация сохраняется",
+    },
+  ],
+  "M-09-5": [
+    { file: "guard-finalize.test.mjs", test: "M-09-5 (п.5): durable-исход до done()" },
+    { file: "guard-finalize.test.mjs", test: "M-09-5 (п.5): ошибка acceptAnswer" },
+    { file: "guard-finalize.test.mjs", test: "M-09-5 (п.5): финализатор идемпотентен по resolution_id" },
+    {
+      file: "guard-deferred-projection.test.mjs",
+      test: "п.5: отложенная проекция — release и закрытие overlay сразу",
+    },
+  ],
+  "M-09-6": [
+    { file: "guard-order.test.mjs", test: "M-09-6 (п.3): закрытие фасада во время задержки acquire" },
+    { file: "guard-finalize.test.mjs", test: "M-09-6 (п.5): abort execute без resolution" },
+  ],
+  "M-09-7": [
+    { file: "guard-wire.test.mjs", test: "M-09-7 (п.1): invalid_request старого Herdr" },
+    { file: "guard-wire.test.mjs", test: "п.8): HERDR_ENV" },
+    { file: "guard-timeout.test.mjs", test: "X-04 (п.2): молчащий сокет — LegacyHandle по socket-timeout" },
+    { file: "input-guard.test.mjs", test: "socket-timeout контракта: 350 мс" },
+    { file: "tui-input.test.mjs", test: "реальный StdinBuffer: многострочный paste и один Enter" },
+  ],
+  "M-09-8": [
+    { file: "guard-order.test.mjs", test: "M-09-8 (п.3): закрытие фасада при заранее записанном resolution" },
+    { file: "guard-tokens.test.mjs", test: "M-09-8 (п.4): детерминированный guard_id" },
+    { file: "input-guard.test.mjs", test: "доступность и endpoint вычисляются без сокета" },
+    { file: "guard-timeout.test.mjs", test: "X-04 (п.2): молчащий сокет — LegacyHandle по socket-timeout" },
+    { file: "guard-timeout.test.mjs", test: "X-04 (п.2): ошибка release ставит запись с токеном попытки" },
+    { file: "guard-timeout.test.mjs", test: "X-04 (п.2): session_start инвалидирует отложенную запись" },
+  ],
+  "M-09-9": [
+    { file: "guard-wire.test.mjs", test: "M-09-9 (п.1): белый список RPC, wire и неизменность хранилища" },
+    { file: "guard-wire.test.mjs", test: "M-09-9 (п.1): белый список клиента — ровно пять методов" },
+    { file: "guard-wire.test.mjs", test: "M-09-9 (п.1): ответы с чужим id и без id игнорируются" },
+    { file: "guard-wire.test.mjs", test: "M-09-9 (п.1): Windows endpoint и детерминированный guard_id" },
+    { file: "input-guard.test.mjs", test: "RPC игнорирует чужой id, принимает split-response и не отправляет force" },
+    { file: "guard-timeout.test.mjs", test: "X-04 (п.2): молчащий сокет — LegacyHandle по socket-timeout" },
+    {
+      repo: "duty-herdr",
+      file: "src/input_guard/mod.rs",
+      test: "reject_force_and_null_question_on_wire",
+    },
+  ],
+  "M-09-10": [
+    { file: "guard-fencing.test.mjs", test: "M-09-10 (п.9): сервер отклоняет устаревший токен" },
+    { file: "guard-fencing.test.mjs", test: "M-09-10 (п.9): устаревший release не ретраится бесконечно" },
+    {
+      repo: "duty-herdr",
+      file: "src/input_guard/mod.rs",
+      test: "token_fencing_and_tombstones_survive_rehydrate",
+    },
+  ],
+  "M-09-11": [
+    { file: "guard-already-released.test.mjs", test: "M-09-11 (п.10а)" },
+    { file: "guard-already-released.test.mjs", test: "M-09-11 (п.10б): already_released без resolution" },
+    { file: "guard-already-released.test.mjs", test: "M-09-11 (п.10б, G-B1)" },
+  ],
+  "M-09-12": [
+    { file: "guard-finalize.test.mjs", test: "M-09-12 (п.5): внешний durable-исход побеждает ввод пользователя" },
+  ],
+  "M-09-13": [
+    { file: "guard-fencing.test.mjs", test: "M-09-14 (п.9, регрессия R5d-B1)" },
+    { file: "guard-finalizer-branches.test.mjs", test: "fail-open (п.2): отклонённый сервером release не считается успехом" },
+    { file: "guard-finalizer-branches.test.mjs", test: "fail-open (п.2): успешный повтор волной переводит индикацию" },
+    {
+      repo: "duty-herdr",
+      file: "src/pty/input_guard.rs",
+      test: "missing_writer_barrier_receiver_is_not_confirmed",
+    },
+    {
+      repo: "duty-herdr",
+      file: "src/pty/input_guard.rs",
+      test: "noop_barriers_complete_control_and_writer_confirmation",
+    },
+  ],
+  "M-09-14": [
+    { file: "guard-fencing.test.mjs", test: "M-09-14 (п.9, регрессия R5d-B1)" },
+    { file: "guard-fencing.test.mjs", test: "M-09-14 (п.9, контрольная ветка R → A)" },
+    { file: "guard-tokens.test.mjs", test: "M-09-14 (п.4): per-attempt токены перезаписываются" },
+    {
+      repo: "duty-herdr",
+      file: "src/input_guard/mod.rs",
+      test: "token_fencing_and_tombstones_survive_rehydrate",
+    },
+  ],
+  "M-10-1": [
+    { file: "guard-lifecycle.test.mjs", test: "M-10-1 (п.6): session_shutdown с любой причиной не вызывает release" },
+    { file: "guard-reconcile-retry.test.mjs", test: "п.6: поля herdr:ask_user_protection_ready" },
+    { file: "guard-reconcile-retry.test.mjs", test: "п.7–8: session_shutdown во время фонового остатка" },
+    {
+      file: "guard-indication-restore.test.mjs",
+      test: "смена поколения сессии: устаревшее «защищено Herdr» не переживает session_start",
+    },
+    {
+      repo: "duty-herdr",
+      file: "src/input_guard/mod.rs",
+      test: "dead_owner_is_implicitly_adopted_and_live_owner_cannot_be_displaced",
+    },
+    {
+      repo: "duty-herdr",
+      file: "src/input_guard/mod.rs",
+      test: "live_handoff_rearms_closed_gate_and_recovery_block",
+    },
+  ],
+  "M-10-2": [
+    { file: "guard-lifecycle.test.mjs", test: "M-10-2 (п.6): два прохода reconcile" },
+    { file: "guard-lifecycle.test.mjs", test: "M-10-2 (п.6): input_guard_owner_alive" },
+    { file: "guard-deferred-projection.test.mjs", test: "п.5: отложенная проекция — release и закрытие overlay сразу" },
+    { file: "guard-reconcile-retry.test.mjs", test: "B1 (п.8): сетевая ошибка release на session_start" },
+    { file: "guard-reconcile-retry.test.mjs", test: "B1 (п.8): ошибка status при повторной сверке" },
+    { file: "guard-finalizer-branches.test.mjs", test: "S3 (п.5): input_guard_stale → suspended_dead_owner" },
+    {
+      repo: "duty-herdr",
+      file: "src/input_guard/mod.rs",
+      test: "dead_owner_is_implicitly_adopted_and_live_owner_cannot_be_displaced",
+    },
+    {
+      repo: "duty-herdr",
+      file: "src/input_guard/mod.rs",
+      test: "null_question_release_requires_dead_recorded_owner",
+    },
+  ],
+  "M-10-3": [
+    { file: "guard-lifecycle.test.mjs", test: "M-10-3 (п.6): живой чужой владелец и чужая область не трогаются" },
+    { file: "guard-fencing.test.mjs", test: "M-10-3 (п.9): release-intent tombstone и поздний acquire" },
+    { file: "guard-finalizer-branches.test.mjs", test: "S2 (п.5): чужой guard_id" },
+    { file: "guard-finalizer-branches.test.mjs", test: "S5 (п.5): живой чужой owner_pid" },
+    {
+      repo: "duty-herdr",
+      file: "src/input_guard/mod.rs",
+      test: "live_scope_conflict_and_guard_mismatch_do_not_change_guard",
+    },
+    {
+      repo: "duty-herdr",
+      file: "src/input_guard/mod.rs",
+      test: "peer_pid_mismatch_is_rejected_before_guard_changes",
+    },
+    {
+      repo: "duty-herdr",
+      file: "src/input_guard/mod.rs",
+      test: "live_owner_cannot_be_displaced_after_terminal_change",
+    },
+    {
+      repo: "duty-herdr",
+      file: "tests/input_guard.rs",
+      test: "pane_process_guard_rpc_fencing_gate_and_wire_validation",
+    },
+    {
+      repo: "duty-herdr",
+      file: "tests/input_guard.rs",
+      test: "operator_status_release_and_clear_preserve_live_owner_safety",
+    },
+  ],
+  "M-10-4": [
+    { file: "guard-lifecycle.test.mjs", test: "M-10-4 (п.6): мёртвый владелец" },
+    { file: "guard-finalizer-branches.test.mjs", test: "S3 (п.5): input_guard_stale → suspended_dead_owner" },
+    {
+      repo: "duty-herdr",
+      file: "src/input_guard/mod.rs",
+      test: "dead_owner_is_implicitly_adopted_and_live_owner_cannot_be_displaced",
+    },
+    {
+      repo: "duty-herdr",
+      file: "src/input_guard/mod.rs",
+      test: "releasing_one_of_two_questions_keeps_gate_closed",
+    },
+  ],
+  "M-10-5": [
+    {
+      file: "guard-indication-restore.test.mjs",
+      test: "восстановление на session_start: подтверждённый guard показывает «защищено Herdr»",
+    },
+    {
+      file: "guard-indication-restore.test.mjs",
+      test: "восстановление на session_start: неподтверждённый барьер — «изоляция не подтверждена»",
+    },
+    {
+      file: "guard-indication-restore.test.mjs",
+      test: "восстановление на session_start: старый Herdr — «без изоляции Herdr»",
+    },
+    {
+      file: "guard-indication-restore.test.mjs",
+      test: "убитый владелец + новый процесс: «защищено Herdr» и новый owner_pid",
+    },
+    {
+      file: "guard-indication-restore.test.mjs",
+      test: "/ask-user open по скрытому восстановленному вопросу: индикация сохраняется",
+    },
+    {
+      file: "guard-indication-restore.test.mjs",
+      test: "ответ в восстановленном диалоге снимает индикацию ожидания и guard",
+    },
+    {
+      file: "guard-indication-restore.test.mjs",
+      test: "смена поколения сессии: устаревшее «защищено Herdr» не переживает session_start",
+    },
+    {
+      file: "guard-indication-restore.test.mjs",
+      test: "abort execute() и /ask-user open: индикация восстанавливается по актуальному guard",
+    },
+  ],
   "S-01-1": [
     { file: "recovery.test.mjs", test: "S-01-1" },
     { file: "recovery.test.mjs", test: "чужой resolution через session_start" },
@@ -383,6 +662,39 @@ export const SCENARIO_CHECKS = {
     },
   ],
   "H-09-3": [{ file: "herdr-pkg.test.mjs", test: "H-09-3" }],
+  "H-09-4": [
+    { file: "guard-wire.test.mjs", test: "M-09-7 (п.1): invalid_request старого Herdr" },
+    {
+      repo: "duty-herdr",
+      file: "src/api/schema/input_guard.rs",
+      test: "protocol_version_remains_22",
+    },
+    {
+      repo: "duty-herdr",
+      file: "src/api/schema/input_guard.rs",
+      test: "old_client_can_ignore_new_result_fields",
+    },
+    {
+      repo: "duty-herdr",
+      file: "src/api/schema/input_guard.rs",
+      test: "error_body_has_only_code_and_message_for_guard_codes",
+    },
+    {
+      repo: "duty-herdr",
+      file: "src/input_guard/mod.rs",
+      test: "reject_force_and_null_question_on_wire",
+    },
+    {
+      repo: "duty-herdr",
+      file: "src/input_guard/store.rs",
+      test: "old_records_accept_new_outbox_fields_as_defaults",
+    },
+    {
+      repo: "duty-herdr",
+      file: "src/input_guard/prompt_outbox/tests.rs",
+      test: "raw_prompt_schema_is_backward_compatible",
+    },
+  ],
   "I-01-1": [{ file: "package.test.mjs", test: "манифест объявляет полноценный пакет Pi" }],
   "I-02-1": [
     { file: "package.test.mjs", test: "собранная точка входа является ESM-расширением" },
@@ -408,7 +720,12 @@ export const SCENARIO_CHECKS = {
   "X-03-2": [{ file: "core.test.mjs", test: "X-03-2" }],
   "X-03-3": [{ file: "recovery.test.mjs", test: "S-10-1" }],
   "X-04-1": [{ file: "modes.test.mjs", test: "X-04-1" }],
-  "X-04-2": [{ file: "recovery.test.mjs", test: "X-04-2" }],
+  "X-04-2": [
+    { file: "recovery.test.mjs", test: "X-04-2" },
+    { file: "guard-timeout.test.mjs", test: "X-04 (п.2): молчащий сокет — LegacyHandle по socket-timeout" },
+    { file: "guard-timeout.test.mjs", test: "X-04 (п.2): ошибка release ставит запись с токеном попытки" },
+    { file: "guard-timeout.test.mjs", test: "X-04 (п.2): session_start инвалидирует отложенную запись" },
+  ],
   "X-05-1": [{ file: "modes.test.mjs" }],
   "X-05-2": [{ file: "core.test.mjs" }],
   "X-05-3": [{ file: "answer.test.mjs" }],
@@ -490,8 +807,8 @@ export function summarize(map) {
 /** Проверяет карту на полноту и согласованность. Возвращает список ошибок. */
 export function validateMap(map) {
   const errors = [];
-  if (map.scenarios.length !== 157) {
-    errors.push(`ожидалось 157 сценариев, получено ${map.scenarios.length}`);
+  if (map.scenarios.length !== 181) {
+    errors.push(`ожидалось 181 сценарий, получено ${map.scenarios.length}`);
   }
   const ids = new Set();
   for (const scenario of map.scenarios) {
